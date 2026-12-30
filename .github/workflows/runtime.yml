@@ -1,0 +1,62 @@
+name: Build runtime
+# Builds the patched Wine for x86-64 Linux, checks the signature fix, and keeps crypt32.dll.
+# Never add FL Studio files, licenses or console files to this repository.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["runtime/**", ".github/workflows/runtime.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: runtime
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash   # with pipefail, so a failed build is not hidden by tee
+jobs:
+  crypt32:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flex bison gettext gcc-mingw-w64 libfreetype-dev libfontconfig-dev libgnutls28-dev \
+            libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxcomposite-dev libxfixes-dev \
+            libxinerama-dev libxxf86vm-dev libgl-dev libvulkan-dev libasound2-dev libpulse-dev
+      - name: Fetch pinned sources
+        run: sh runtime/fetch.sh
+      - name: Build patched Wine
+        run: |
+          build/prospero-win/tools/build_host_wine.sh --source "$PWD/build/wine" --work "$PWD/build/wine-host" --jobs "$(nproc)" | tee build/host.txt
+          echo "WINE_BIN=$(tail -1 build/host.txt)" >> "$GITHUB_ENV"
+      - name: Check the signature fix
+        env:
+          WINEPREFIX: ${{ github.workspace }}/build/prefix
+          WINEDLLOVERRIDES: mscoree,mshtml=
+          WINEDEBUG: -all
+        run: |
+          x86_64-w64-mingw32-gcc -O1 -DWIN32_LEAN_AND_MEAN runtime/sigtest.c -o build/sigtest.exe -lcrypt32
+          timeout 600 "$WINE_BIN" wineboot --init
+          timeout 120 "$WINE_BIN" build/sigtest.exe
+      - name: Collect
+        run: |
+          out=build/out; lib=$(dirname "$(dirname "$WINE_BIN")")/lib/wine
+          mkdir -p $out/x86_64-windows $out/i386-windows
+          cp "$lib/x86_64-windows/crypt32.dll" $out/x86_64-windows/
+          cp "$lib/i386-windows/crypt32.dll" $out/i386-windows/
+          cp runtime/versions.env runtime/prospero-win-crypt32.patch build/wine/COPYING.LIB $out/
+          (cd $out && sha256sum */crypt32.dll | tee SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fruitystation-crypt32
+          path: build/out
+      - name: Keep the logs if something failed
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: logs
+          path: |
+            build/wine-host/*.log
+            build/host.txt

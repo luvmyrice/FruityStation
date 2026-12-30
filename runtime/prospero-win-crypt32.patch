@@ -1,0 +1,156 @@
+diff --git a/PUBLICATION_ALLOWLIST.txt b/PUBLICATION_ALLOWLIST.txt
+index f5b2205..556cf0d 100644
+--- a/PUBLICATION_ALLOWLIST.txt
++++ b/PUBLICATION_ALLOWLIST.txt
+@@ -952,4 +952,5 @@ wine/patches/1078-ntdll-refuse-process-ids-the-server-never-handed-out.patch
+ wine/patches/1079-win32u-ps5-restore-a-minimized-window-when-no-other-is-left.patch
+ wine/patches/1080-ntdll-ps5-keep-the-tsc-clock-after-an-interrupt.patch
+ wine/patches/1083-ntdll-ps5-let-a-title-handle-process-exit.patch
++wine/patches/1084-crypt32-verify-signed-attributes-in-the-signer-s-order.patch
+ tests/test_wine_exit_sink.py
+diff --git a/tools/build_wine_ps5.sh b/tools/build_wine_ps5.sh
+index cb50b9a..a45ba9c 100755
+--- a/tools/build_wine_ps5.sh
++++ b/tools/build_wine_ps5.sh
+@@ -158,7 +158,9 @@ TARGETS="dlls/ntdll/ntdll.so dlls/win32u/win32u.so server/wineserver dlls/winevu
+ # 1067).
+ # advapi32: the credential functions use the registry store alone when no
+ # mount manager runs, as in a title (patch 1075).
+-PE_MODULES="ntdll win32u xinput1_1 xinput1_2 xinput1_3 xinput1_4 xinputuap quartz winevulkan kernelbase ntoskrnl.exe winebus.sys hidclass.sys setupapi gdi32 wined3d rtworkq msvcp80 msvcp90 dnsapi iphlpapi sechost wintrust colorcnv resampledmo advapi32"
++# crypt32: signatures are verified over the attributes in the signer's order
++# (patch 1084).
++PE_MODULES="ntdll win32u xinput1_1 xinput1_2 xinput1_3 xinput1_4 xinputuap quartz winevulkan kernelbase ntoskrnl.exe winebus.sys hidclass.sys setupapi gdi32 wined3d rtworkq msvcp80 msvcp90 dnsapi iphlpapi sechost wintrust colorcnv resampledmo advapi32 crypt32"
+ PE_MODULES="$PE_MODULES xaudio2_0 xaudio2_1 xaudio2_2 xaudio2_3 xaudio2_4 xaudio2_5 xaudio2_6 xaudio2_7 xaudio2_8 xaudio2_9 xactengine2_0 xactengine2_4 xactengine2_7 xactengine2_9 xactengine3_0 xactengine3_1 xactengine3_2 xactengine3_3 xactengine3_4 xactengine3_5 xactengine3_6 xactengine3_7"
+ PE_MODULES="$PE_MODULES d3dx9_24 d3dx9_25 d3dx9_26 d3dx9_27 d3dx9_28 d3dx9_29 d3dx9_30 d3dx9_31 d3dx9_32 d3dx9_33 d3dx9_34 d3dx9_35 d3dx9_36 d3dx9_37 d3dx9_38 d3dx9_39 d3dx9_40 d3dx9_41 d3dx9_42 d3dx9_43 d3dx11_43"
+ # Everything optional but FreeType (built below) is off: the console has none
+diff --git a/wine/patches/1084-crypt32-verify-signed-attributes-in-the-signer-s-order.patch b/wine/patches/1084-crypt32-verify-signed-attributes-in-the-signer-s-order.patch
+new file mode 100644
+index 0000000..c99693e
+--- /dev/null
++++ b/wine/patches/1084-crypt32-verify-signed-attributes-in-the-signer-s-order.patch
+@@ -0,0 +1,125 @@
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
++From: FruityStation <fruitystation@invalid>
++Date: Wed, 30 Dec 2026 15:30:00 -0600
++Subject: [PATCH] crypt32: Verify signed attributes in the signer's order.
++
++Backport from Wine 11.21 (WineHQ bug 60273, merge request 11824), taken
++from the difference between this tree and the wine-11.21 tag; the code is
++upstream Wine's, LGPL-2.1-or-later.
++
++A PKCS#7 signature covers the authenticated attributes as the signer
++encoded them. Wine sorted them into DER SET OF order before hashing, so a
++valid signature whose attributes are not in that order failed with
++TRUST_E_CERT_SIGNATURE (0x80096004). FL Studio 26.1.4 and later are signed
++that way and check their own signature at start. Keep the decoded order
++when verifying; signing still sorts, as DER requires. The signature is
++still checked in full.
++---
++ dlls/crypt32/crypt32_private.h | 10 ++++++++++
++ dlls/crypt32/encode.c          | 18 +++++++++++++++---
++ dlls/crypt32/msg.c             | 19 ++++++++++++++++---
++ 3 files changed, 41 insertions(+), 6 deletions(-)
++
++diff --git a/dlls/crypt32/crypt32_private.h b/dlls/crypt32/crypt32_private.h
++index 9de0c9f..05d14a6 100644
++--- a/dlls/crypt32/crypt32_private.h
+++++ b/dlls/crypt32/crypt32_private.h
++@@ -31,6 +31,16 @@ BOOL cng_prepare_signature(const char *alg_oid, BYTE *encoded_sig, DWORD encoded
++  * NULL on failure. */
++ WCHAR *CRYPT32_AllocateUniqueContainerName(void);
++ 
+++/* Encodes attributes as a SET OF while preserving the order in which they
+++ * appear in attributes->rgAttr, rather than sorting them into DER order.
+++ * Needed when hashing PKCS#7 authenticated attributes in order to verify a
+++ * signature: the signature covers the attributes exactly as the signer
+++ * encoded them, and that encoding is not required to be canonical.
+++ * On success *pbEncoded is LocalAlloc'd and the caller frees it.
+++ */
+++BOOL CRYPT_AsnEncodePKCSAttributesUnsorted(const CRYPT_ATTRIBUTES *attributes,
+++ BYTE **pbEncoded, DWORD *pcbEncoded);
+++
++ /* a few asn.1 tags we need */
++ #define ASN_BOOL            (ASN_UNIVERSAL | ASN_PRIMITIVE | 0x01)
++ #define ASN_BITSTRING       (ASN_UNIVERSAL | ASN_PRIMITIVE | 0x03)
++diff --git a/dlls/crypt32/encode.c b/dlls/crypt32/encode.c
++index ecec1bf..037c478 100644
++--- a/dlls/crypt32/encode.c
+++++ b/dlls/crypt32/encode.c
++@@ -1234,6 +1234,7 @@ struct DERSetDescriptor
++     size_t                  itemSize;
++     size_t                  itemOffset;
++     CryptEncodeObjectExFunc encode;
+++    BOOL                    noSort;
++ };
++ 
++ static BOOL WINAPI CRYPT_DEREncodeItemsAsSet(DWORD dwCertEncodingType,
++@@ -1291,8 +1292,9 @@ static BOOL WINAPI CRYPT_DEREncodeItemsAsSet(DWORD dwCertEncodingType,
++         {
++             if (dwFlags & CRYPT_ENCODE_ALLOC_FLAG)
++                 pbEncoded = *(BYTE **)pbEncoded;
++-            qsort(setOf.rgBlob, setOf.cBlob, sizeof(CRYPT_DER_BLOB),
++-             BLOBComp);
+++            if (!desc->noSort)
+++                qsort(setOf.rgBlob, setOf.cBlob, sizeof(CRYPT_DER_BLOB),
+++                 BLOBComp);
++             *pbEncoded++ = ASN_CONSTRUCTOR | ASN_SETOF;
++             CRYPT_EncodeLen(bytesNeeded - lenBytes - 1, pbEncoded, &lenBytes);
++             pbEncoded += lenBytes;
++@@ -1903,7 +1905,7 @@ static BOOL WINAPI CRYPT_AsnEncodePKCSAttributes(DWORD dwCertEncodingType,
++     {
++         const CRYPT_ATTRIBUTES *attributes = pvStructInfo;
++         struct DERSetDescriptor desc = { attributes->cAttr, attributes->rgAttr,
++-         sizeof(CRYPT_ATTRIBUTE), 0, CRYPT_AsnEncodePKCSAttribute };
+++         sizeof(CRYPT_ATTRIBUTE), 0, CRYPT_AsnEncodePKCSAttribute, FALSE };
++ 
++         ret = CRYPT_DEREncodeItemsAsSet(X509_ASN_ENCODING, lpszStructType,
++          &desc, dwFlags, pEncodePara, pbEncoded, pcbEncoded);
++@@ -1916,6 +1918,16 @@ static BOOL WINAPI CRYPT_AsnEncodePKCSAttributes(DWORD dwCertEncodingType,
++     return ret;
++ }
++ 
+++BOOL CRYPT_AsnEncodePKCSAttributesUnsorted(const CRYPT_ATTRIBUTES *attributes,
+++ BYTE **pbEncoded, DWORD *pcbEncoded)
+++{
+++    struct DERSetDescriptor desc = { attributes->cAttr, attributes->rgAttr,
+++     sizeof(CRYPT_ATTRIBUTE), 0, CRYPT_AsnEncodePKCSAttribute, TRUE };
+++
+++    return CRYPT_DEREncodeItemsAsSet(X509_ASN_ENCODING, NULL, &desc,
+++     CRYPT_ENCODE_ALLOC_FLAG, NULL, (BYTE *)pbEncoded, pcbEncoded);
+++}
+++
++ /* Like CRYPT_AsnEncodePKCSContentInfo, but allows the OID to be NULL */
++ static BOOL WINAPI CRYPT_AsnEncodePKCSContentInfoInternal(
++  DWORD dwCertEncodingType, LPCSTR lpszStructType, const void *pvStructInfo,
++diff --git a/dlls/crypt32/msg.c b/dlls/crypt32/msg.c
++index fcd01e0..b53ecec 100644
++--- a/dlls/crypt32/msg.c
+++++ b/dlls/crypt32/msg.c
++@@ -1136,9 +1136,22 @@ static BOOL CSignedMsgData_UpdateAuthenticatedAttributes(
++                 LPBYTE encodedAttrs;
++                 DWORD size;
++ 
++-                ret = CryptEncodeObjectEx(X509_ASN_ENCODING, PKCS_ATTRIBUTES,
++-                 &msg_data->info->rgSignerInfo[i].AuthAttrs,
++-                 CRYPT_ENCODE_ALLOC_FLAG, NULL, &encodedAttrs, &size);
+++                /* The signature covers the authenticated attributes exactly
+++                 * as the signer encoded them, and that encoding is not
+++                 * required to be in canonical DER SET OF order.  Sorting
+++                 * them here would change the digest and reject a valid
+++                 * signature, so preserve the decoded order when verifying.
+++                 * When signing, sort as DER requires.
+++                 */
+++                if (flag == Verify)
+++                    ret = CRYPT_AsnEncodePKCSAttributesUnsorted(
+++                     &msg_data->info->rgSignerInfo[i].AuthAttrs,
+++                     &encodedAttrs, &size);
+++                else
+++                    ret = CryptEncodeObjectEx(X509_ASN_ENCODING,
+++                     PKCS_ATTRIBUTES,
+++                     &msg_data->info->rgSignerInfo[i].AuthAttrs,
+++                     CRYPT_ENCODE_ALLOC_FLAG, NULL, &encodedAttrs, &size);
++                 if (ret)
++                 {
++                     ret = CryptHashData(
++-- 
++2.43.0
