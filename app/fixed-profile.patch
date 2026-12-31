@@ -673,10 +673,10 @@ index 0000000..df6c6f1
 +static const Font big = { 35, {0,315,700,1295,1995,2695,3745,4445,4830,5285,5740,6335,7070,7455,7980,8365,8820,9520,10010,10675,11375,12075,12740,13440,14070,14770,15470,15855,16240,16975,17710,18445,19040,20055,20825,21525,22295,23065,23730,24360,25165,25970,26320,26950,27685,28315,29260,30065,30870,31570,32375,33075,33775,34475,35245,36015,37065,37835,38605,39305,39760,40215,40670,41230,41755,42175,42805,43470,44100,44765,45395,45850,46515,47180,47530,47880,48510,48860,49805,50470,51135,51800,52465,52920,53515,53935,54600,55230,56105,56735,57365,57995,58520,58940,59465,60200}, {7,9,14,17,18,27,18,9,10,10,15,18,9,13,9,10,18,11,17,17,18,17,17,16,17,17,9,9,18,18,18,15,27,20,18,20,20,16,16,20,20,7,16,19,15,25,20,21,17,21,18,18,18,20,20,28,19,19,18,10,10,10,13,13,9,16,17,16,17,16,10,17,17,7,7,15,7,24,17,16,17,17,11,15,10,17,16,23,15,16,15,12,10,12,18}, {9,11,17,20,20,30,20,11,13,13,17,21,11,15,11,13,20,14,19,20,20,19,20,18,20,20,11,11,21,21,21,17,29,22,20,22,22,19,18,23,23,10,18,21,18,27,23,23,20,23,20,20,20,22,22,30,22,22,20,13,13,13,16,15,12,18,19,18,19,18,13,19,19,10,10,18,10,27,19,19,19,19,13,17,12,19,18,25,18,18,18,15,12,15,21}, big_px };
 diff --git a/native/fruity_menu.h b/native/fruity_menu.h
 new file mode 100644
-index 0000000..b7d757b
+index 0000000..ec32adc
 --- /dev/null
 +++ b/native/fruity_menu.h
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,174 @@
 +#ifndef FRUITY_MENU_H
 +#define FRUITY_MENU_H
 +
@@ -688,7 +688,7 @@ index 0000000..b7d757b
 +#include "fruity_radial_core.h"
 +#include "fruity_menu_art.h"
 +
-+#define FRUITY_VERSION "0.6.1 beta"
++#define FRUITY_VERSION "0.6.2 beta"
 +enum { MENU_W = 1240, MENU_H = 740, MENU_SIDE = 400, MENU_ROW = 66, MENU_TOP = 248,
 +       FRUITY_UP = 0x10, FRUITY_DOWN = 0x40, FRUITY_CIRCLE = 0x2000, FRUITY_CROSS = 0x4000, FRUITY_TOUCHPAD = 0x100000,
 +       FRUITY_LEAVE_MS = 3000 };
@@ -775,10 +775,11 @@ index 0000000..b7d757b
 +    { "Square", "Play / stop" }, { "Triangle", "Escape: close a menu or window" }, { "L2 / L3 / R3", "Ctrl / Shift / Alt" },
 +    { "D-pad", "Arrow keys" }, { "Options", "Save" }, { "Touchpad", "This menu. Two fingers: keyboard" }, { 0, 0 } };
 +static const MenuRow menu_tips[] = {
-+    { "Crackling?", "Settings > Audio: set the buffer to 512." }, { 0, "Anything lower crackles on the PS5." }, { 0, "" },
++    { "Your license", "Sign in: Help > Unlock FL Studio >" }, { 0, "Unlock with account. Then close and reopen." }, { 0, "" },
++    { "In trial?", "Everything works, but saved projects can't" }, { 0, "be reopened until you unlock." }, { 0, "" },
++    { "Crackling?", "Settings > Audio: set the buffer to 512." }, { 0, "" },
 +    { "Notes play?", "If shortcuts play notes, turn off Typing" }, { 0, "keyboard to piano in FL Studio's toolbar." }, { 0, "" },
-+    { "Still in trial?", "Help > Unlock FL Studio > Unlock with" }, { 0, "account. You need your own license." }, { 0, "" },
-+    { "Recording", "Not tested yet in this beta." }, { 0, "" }, { "Stuck?", "Go to Close FL Studio and hold Cross." }, { 0, 0 } };
++    { "Stuck?", "Go to Close FL Studio and hold Cross." }, { 0, 0 } };
 +static const MenuRow menu_save[] = {
 +    { 0, "Press Cross to save. The first time, FL Studio" }, { 0, "asks for a name." }, { 0, "" }, { 0, "Projects and exports are kept on the PS5 in:" },
 +    { 0, "Documents > Image-Line > FL Studio" }, { 0, "" }, { 0, "Copy them to your computer with an FTP app," }, { 0, "and keep a backup of anything you care about." }, { 0, 0 } };

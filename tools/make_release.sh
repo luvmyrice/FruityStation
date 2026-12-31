@@ -32,8 +32,11 @@ out="$HOME/Desktop/$name.zip"; rm -f "$out"; (cd "$work" && zip -qr "$out" "$nam
 { echo "First public beta. It runs your own Windows FL Studio 2026 on a jailbroken PS5."; echo
   echo "**Download \`$name.zip\` below**, not the source code. Then on a Mac:"; echo; echo '```'
   echo "cd ~/Downloads; [ -d $name ] || unzip -q $name.zip; bash $name/install.sh"; echo '```'; echo
+  echo "**No license yet?** The free trial works: all features, but it can't reopen a saved project."; echo
+  echo "**Have a license?** Sign in to your Image-Line account inside FL Studio on the PS5: Help > Unlock FL Studio > Unlock with account. No license files are needed."; echo
+  echo "**Official copies only.** Get the Windows installer from image-line.com. Cracked copies are not supported."; echo
   echo "Confirmed on one console so far (Digital Edition, firmware 14.23). The README lists what works, what is untested and what doesn't work yet."; echo
-  echo "Contains no FL Studio files. You need your own license. Unofficial, not affiliated with Sony or Image-Line."; echo; echo "SHA-256: \`$sum\`"; } > "$work/notes.md"
+  echo "Contains no FL Studio files. Unofficial, not affiliated with Sony or Image-Line."; echo; echo "SHA-256: \`$sum\`"; } > "$work/notes.md"
 cd "$clone"
 if gh release view "v$v" > /dev/null 2>&1; then gh release upload "v$v" "$out" --clobber; else gh release create "v$v" "$out" --draft --prerelease --title "FruityStation $v" --notes-file "$work/notes.md"; fi
 echo; echo "DRAFT READY: https://github.com/$repo/releases"; echo "Zip on your Desktop: $name.zip"

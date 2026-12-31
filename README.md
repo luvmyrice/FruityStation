@@ -1,19 +1,40 @@
-# FruityStation 0.6.1 beta
+# FruityStation 0.6.2 beta
 
-Runs the official Windows version of FL Studio 2026 on a jailbroken PS5. You bring your own copy and license.
+Runs the official Windows version of FL Studio 2026 on a jailbroken PS5. You bring your own official copy.
+**Official FL Studio only. Cracked copies are not supported in any way.**
 Unofficial project, not affiliated with Sony or Image-Line. Contains no FL Studio or Sony files.
 
 ## Install
-You need a PS5 that is already jailbroken with ShadowMountPlus and an FTP payload, the **Windows** FL Studio installer and a license from
-your own Image-Line account, and a Mac with about 15 GB free. Download `FruityStation-0.6.1-beta.zip` from Releases, not the source code.
+You need a PS5 that is already jailbroken with ShadowMountPlus and an FTP payload, the **Windows** FL Studio installer downloaded from
+[image-line.com](https://www.image-line.com/fl-studio/download) (the same file is the free trial and the full version), and a Mac with about 15 GB free. Download `FruityStation-0.6.2-beta.zip` from Releases, not the source code.
 
-    cd ~/Downloads; [ -d FruityStation-0.6.1-beta ] || unzip -q FruityStation-0.6.1-beta.zip; bash FruityStation-0.6.1-beta/install.sh
+    cd ~/Downloads; [ -d FruityStation-0.6.2-beta ] || unzip -q FruityStation-0.6.2-beta.zip; bash FruityStation-0.6.2-beta/install.sh
 
 It installs FL Studio in its own Wine folder on the Mac, builds the PS5 app and copies it to the PS5. If it stops, run it again: it goes on
 where it was. It never overwrites a FruityStation that is already on the PS5. For an update, close FruityStation on the PS5 and run
 `bash app/update_ps5.sh <PS5 address>`.
 
-First start: press Start, then Help > Unlock FL Studio > Unlock with account. Set the audio buffer to 512 in Settings > Audio, and turn off
+### No license yet? The trial works
+FL Studio starts in trial mode, and that is a good way to see if FruityStation suits you. Image-Line's trial has all the features, no time limit,
+and it saves and exports. The catch: **it can't reopen a saved project** until you own a license. So finish and export in one sitting, or
+unlock it. Projects saved in the trial open again once you do.
+
+### Have a license? Sign in
+This is the way to activate: no license files, no folders. On the PS5, in FL Studio:
+1. Help > Unlock FL Studio > **Unlock with account**.
+2. Type your Image-Line email and password. A two-finger touchpad press opens the PS5's keyboard.
+3. Enter the code Image-Line emails you.
+4. Choose not to restart yet. Press the touchpad, pick Close FL Studio, and open FruityStation again.
+
+Unlocking with a license file was accepted but went back to trial after a restart, so it is not recommended.
+
+### Don't use cracked copies
+Use the installer from Image-Line's own site and nothing else. A cracked copy is illegal, can carry malware, and is changed in ways nobody here
+can predict, on a console that is already running unofficial software. FruityStation is built and tested with the official files only.
+Reports, questions and requests about cracked copies will be closed without help. The trial is free, so there is no need for one.
+
+### Then
+Set the audio buffer to 512 in Settings > Audio, and turn off
 "Typing keyboard to piano". Keep Sony's update servers blocked. The finished app holds your copy of FL Studio, so don't share it.
 
 ## Status, 30 December 2026
