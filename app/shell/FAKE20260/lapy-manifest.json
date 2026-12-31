@@ -1,0 +1,19 @@
+{
+  "build_id": "1fd3110e5500afe2a5f81d67ab7a0718717e2f6d8ee13161eddadb38f2cea7fa",
+  "console_validated": false,
+  "elf_sha256": "a4fbf8391bf97f1b98b02bc5af4e0b2fb91a1f1278f5aa30a95b08a0fdd12d66",
+  "features": [
+    "root_layout_probe_retry"
+  ],
+  "firmware": "SDK-supported, runtime layout check required",
+  "max_requests": 1,
+  "mode": "elf-helper",
+  "protocol_sha256": "bb02c4aa814eaba7a7a423a31b29ff41f786212c2953678cf29434e85fa0f869",
+  "require_client_result": false,
+  "schema": "lapy-owned-build/1",
+  "service": false,
+  "target_title": "FAKE20260",
+  "validated_firmware": [
+    "12.02"
+  ]
+}

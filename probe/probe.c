@@ -1,4 +1,4 @@
-/* FruityStation probe 0.0.2: tests the Windows features FL Studio leans on and
+/* FruityStation probe 0.1.1: tests the Windows features FL Studio leans on and
  * writes each result to fruitystation-probe.log beside the program at once, so
  * a crash still leaves a trail. No CRT and no SDK headers: see build.sh. */
 typedef unsigned short WCHAR; typedef unsigned int DWORD, UINT; typedef int BOOL, LONG;
@@ -167,7 +167,11 @@ static void test_tone(UINT frames)
         WaitForSingleObject(ev, 200);
     }
     for (k = 0; k < 100 && !rc; k++) { UINT ready = 0; for (i = 0; i < 4; i++) ready += h[i].flags & 1; if (ready == 4) break; Sleep(5); }
-    SAY(W("TONE  %u frames x4: %u of %u blocks, %u gaps, %u ms, code %u"), frames, wrote, blocks, gaps, (UINT)((us() - t0) / 1000), rc);
+    {   /* Time is the real test: late blocks stretch the tone even when no gap is seen. */
+        UINT took = (UINT)((us() - t0) / 1000), want = blocks * frames / 48;
+        const WCHAR *verdict = rc || wrote < blocks ? W("FAILED") : took > want + want / 10 ? W("TOO SLOW") : gaps ? W("GAPS") : W("ok");
+        SAY(W("TONE  %u frames x4: %s (%u ms for %u ms of sound, %u of %u blocks, %u gaps, code %u)"), frames, verdict, took, want, wrote, blocks, gaps, rc);
+    }
     waveOutReset(dev); for (i = 0; i < 4; i++) waveOutUnprepareHeader(dev, &h[i], sizeof h[i]);
     waveOutClose(dev); if (ev) CloseHandle(ev);
 }
@@ -227,7 +231,7 @@ void entry(void)
     for (i = 0; exe[i]; i++) { dir[i] = exe[i]; if (exe[i] == '\\') cut = i + 1; }
     dir[cut] = 0; join(path, dir, W("fruitystation-probe.log"));
     logfile = CreateFileW(path, 0x40000000, 1, 0, 2, 0x80, 0);
-    say(W("FruityStation probe 0.0.2"));
+    say(W("FruityStation probe 0.1.1"));
     wc.proc = proc; wc.inst = GetModuleHandleW(0); wc.cur = LoadCursorW(0, (const WCHAR *)32512); wc.bg = GetStockObject(4); wc.name = W("FSMain");
     RegisterClassW(&wc); wc.proc = popproc; wc.name = W("FSPopup"); wc.bg = (HANDLE)0;
 #ifndef HOSTTEST

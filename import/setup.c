@@ -2,7 +2,8 @@
  * folders beside this program. The list is in fruitystation-paths.txt, made by
  * prepare_import.sh; each line is root|name|path below this folder, where root is M (machine),
  * W (machine, 32-bit view) or U (user). Only Image-Line\\Shared\\Paths is ever written, so no
- * license entries. Results go to fruitystation-setup.log beside it. */
+ * license entries. It also puts the free fonts in fruitystation-fonts into C:\\windows\\Fonts where
+ * they are missing: FLEX and Fruity Delay 3 crash without them. Results go to fruitystation-setup.log beside it. */
 typedef unsigned short WCHAR; typedef unsigned int DWORD; typedef int BOOL, LONG; typedef void *HANDLE; typedef unsigned long long U64;
 #ifdef HOSTTEST
 #define API
@@ -14,6 +15,7 @@ typedef unsigned short WCHAR; typedef unsigned int DWORD; typedef int BOOL, LONG
 #define W(s) ((const WCHAR *)L##s)
 IMP void API ExitProcess(DWORD); IMP DWORD API GetModuleFileNameW(HANDLE, WCHAR *, DWORD); IMP const WCHAR *API GetCommandLineW(void);
 IMP DWORD API GetFileAttributesW(const WCHAR *); IMP HANDLE API CreateFileW(const WCHAR *, DWORD, DWORD, void *, DWORD, DWORD, HANDLE);
+IMP BOOL API CopyFileW(const WCHAR *, const WCHAR *, BOOL); IMP BOOL API CreateDirectoryW(const WCHAR *, void *);
 IMP BOOL API ReadFile(HANDLE, void *, DWORD, DWORD *, void *);
 IMP BOOL API WriteFile(HANDLE, const void *, DWORD, DWORD *, void *); IMP BOOL API CloseHandle(HANDLE);
 IMP LONG API RegCreateKeyExW(HANDLE, const WCHAR *, DWORD, WCHAR *, DWORD, DWORD, void *, HANDLE *, DWORD *);
@@ -27,6 +29,24 @@ static void put(const WCHAR *s) { char b[800]; DWORD n = 0, w; while (s[n] && n 
     if (logfile != (HANDLE)-1) WriteFile(logfile, b, n, &w, 0); }
 static void join(const WCHAR *rel) { int n = 0; const WCHAR *a = dir; while (*a) path[n++] = *a++; while (*rel && n < 798) path[n++] = *rel++; path[n] = 0; }
 static int has(const WCHAR *s, const WCHAR *f) { for (; *s; s++) { int i = 0; while (f[i] && s[i] == f[i]) i++; if (!f[i]) return 1; } return 0; }
+static WCHAR target[80];
+static void fonts(void)
+{   /* A missing font does not stop FL Studio, so this never fails the setup. */
+    static const WCHAR *const f[] = { L"arial.ttf", L"arialbd.ttf", L"verdana.ttf", L"verdanab.ttf" };
+    static const WCHAR to[] = L"C:\\windows\\Fonts\\", from[] = L"fruitystation-fonts\\"; WCHAR src[60]; int i, n, k;
+    CreateDirectoryW(W("C:\\windows\\Fonts"), 0);
+    for (i = 0; i < 4; i++) {
+        for (n = 0; to[n]; n++) target[n] = to[n];
+        for (k = 0; f[i][k]; k++) target[n++] = f[i][k];
+        target[n] = 0;
+        for (n = 0; from[n]; n++) src[n] = from[n];
+        for (k = 0; f[i][k]; k++) src[n++] = f[i][k];
+        src[n] = 0; join(src);
+        put(W("font ")); put(f[i]);
+        if (GetFileAttributesW(target) != 0xFFFFFFFFu) put(W(" : already there\r\n"));
+        else put(CopyFileW(path, target, 1) ? W(" : ok\r\n") : W(" : NOT COPIED\r\n"));
+    }
+}
 static char text[16384]; static WCHAR name[128], rel[400];
 void entry(void)
 {
@@ -39,7 +59,7 @@ void entry(void)
     for (i = 0; dir[i]; i++) if (dir[i] == '\\') cut = i + 1;
     dir[cut] = 0;
     join(W("fruitystation-setup.log")); logfile = CreateFileW(path, 0x40000000, 1, 0, 2, 0x80, 0);
-    put(W("FruityStation setup 0.0.5\r\nFolder: ")); put(dir); put(W("\r\n"));
+    put(W("FruityStation setup 0.1.1\r\nFolder: ")); put(dir); put(W("\r\n"));
     join(W("fruitystation-paths.txt")); f = CreateFileW(path, 0x80000000, 1, 0, 3, 0x80, 0);
     if (f != (HANDLE)-1) { if (!ReadFile(f, text, sizeof text - 1, &got, 0)) got = 0; CloseHandle(f); }
     if (!got) { bad = 1; put(W("MISSING fruitystation-paths.txt\r\n")); }
@@ -63,6 +83,7 @@ void entry(void)
         put(rc ? W(" : FAILED\r\n") : W(" : ok\r\n"));
     }
     if (!wrote) bad = 1;
+    fonts();
     put(bad ? W("RESULT: FAILED\r\n") : W("RESULT: ok\r\n"));
     if (logfile != (HANDLE)-1) CloseHandle(logfile);
     if (!quiet) MessageBoxW(0, bad ? W("Setup failed. See fruitystation-setup.log.") : W("Folder paths written. You can start FL64.exe now."), W("FruityStation setup"), 0);

@@ -1,0 +1,14 @@
+diff --git a/tools/build_native.sh b/tools/build_native.sh
+index a6b5dcb..7c72eee 100755
+--- a/tools/build_native.sh
++++ b/tools/build_native.sh
+@@ -82,7 +82,8 @@ any_title=${PW_ANY_TITLE:-0}
+ lapy_helper_elf=${PW_LAPY_HELPER_ELF:-}
+ lapy_helper_manifest=${PW_LAPY_HELPER_MANIFEST:-}
+ managed_descriptor_required=0
+-[[ $title_id == PPSA99995 && ${PW_ANY_TITLE:-0} == 0 ]] || managed_descriptor_required=1
++# A single-program title (PW_FIXED_PROFILE) has no launcher-made descriptor.
++[[ ${PW_ANY_TITLE:-0} == 0 && ( $title_id == PPSA99995 || -n $fixed_profile ) ]] || managed_descriptor_required=1
+ 
+ # Verify the independently reviewed inventory before compiling the provider.
+ publication_provider_sha256=$(python3 - "$root" <<'PY'

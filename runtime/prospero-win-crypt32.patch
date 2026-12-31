@@ -8,6 +8,21 @@ index f5b2205..556cf0d 100644
  wine/patches/1083-ntdll-ps5-let-a-title-handle-process-exit.patch
 +wine/patches/1084-crypt32-verify-signed-attributes-in-the-signer-s-order.patch
  tests/test_wine_exit_sink.py
+diff --git a/tools/build_host_wine.sh b/tools/build_host_wine.sh
+index 059c21d..aefc15d 100755
+--- a/tools/build_host_wine.sh
++++ b/tools/build_host_wine.sh
+@@ -69,6 +69,10 @@ cp "$root/wine/ps5/menu/pw_title_notify.h" "$tree/dlls/ntdll/pw_title_notify.h"
+     fail "cannot stage title-notify ABI"
+ cp "$root/wine/ps5/input/pw_key_shared.h" "$tree/dlls/win32u/pw_key_shared.h" ||
+     fail "cannot stage shared-input ABI"
++cp "$root/wine/ps5/input/pw_usb_hid.h" "$tree/dlls/winebus.sys/pw_usb_hid.h" ||
++    fail "cannot stage USB HID ABI"
++cp "$root/native/pw_rumble.h" "$tree/dlls/winebus.sys/pw_rumble.h" ||
++    fail "cannot stage rumble ABI"
+ 
+ configure_args="--prefix=/usr --enable-archs=i386,x86_64 --disable-tests"
+ stamp=$({ printf '%s\n' "$commit" "$configure_args"
 diff --git a/tools/build_wine_ps5.sh b/tools/build_wine_ps5.sh
 index cb50b9a..a45ba9c 100755
 --- a/tools/build_wine_ps5.sh

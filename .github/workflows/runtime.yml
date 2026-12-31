@@ -52,6 +52,11 @@ jobs:
         with:
           name: fruitystation-crypt32
           path: build/out
+      - name: Show what went wrong
+        if: failure()
+        run: |
+          grep -nE "error:|Error [0-9]|No such file" build/wine-host/*.log | tail -40 || true
+          tail -n 40 build/wine-host/*.log || true
       - name: Keep the logs if something failed
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -10,6 +10,8 @@ sum=a0ed1eb91bdb90e255c62c4ad60521ac4b7b88bbb8759775c61d8921ef5eed63
 die() { echo "STOP: $*"; exit 1; }
 [ -f "$installer" ] || die "give the path of the FL Studio Windows installer (.exe)"
 [ "$(head -c 2 "$installer")" = MZ ] || die "that is not a Windows installer. The Mac .dmg will not work."
+case $installer in /*) ;; *) installer="$PWD/$installer" ;; esac
+cd "$HOME" || die "cannot open your home folder"   # the starting folder may be blocked by macOS
 mkdir -p "$base" || die "cannot create $base"
 wine=${WINE:-"$base/Wine Staging.app/Contents/Resources/wine/bin/wine"}
 if [ ! -x "$wine" ]; then

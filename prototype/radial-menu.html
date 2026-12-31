@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>FruityStation radial menu</title>
+<meta name="claude:search" content="A clickable prototype of a radial shortcut menu for FruityStation. Hold a shoulder button, aim with a stick, mouse or finger, and let go to send a music software shortcut. It shows a TV-shaped navy screen with a mango and teal wheel, and lets you choose what sits in each slot. Also known as a pie menu or weapon wheel.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#0e1124;--panel:#191e3d;--ink:#f2f4ff;--soft:#aab2d8;--teal:#00b9c8;--yellow:#ffcc08;--mango:#ff8a0a;--blue:#2b6fd4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:16px/1.5 Saira,"Segoe UI",sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:20px max(16px,3vw) 48px}
+h1{font-size:clamp(32px,4.4vw,44px);line-height:1.05;margin:0 0 6px}h2{font-size:24px;line-height:1.15;margin:0 0 4px}
+p{margin:0;max-width:66ch;color:var(--soft)}
+button,select{font:inherit;font-size:16px;color:var(--ink);min-height:44px;border-radius:10px;border:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<h1>Hold, flick, let go</h1>
+<p>Hold a button below, or Q, E or W on a keyboard, aim at a slot, then let go. Let go in the middle to cancel.</p>
+<style>
+#tv{position:relative;margin:16px 0 12px;border-radius:18px;overflow:hidden;background:#05060d;aspect-ratio:16/9;touch-action:none;user-select:none;-webkit-user-select:none}
+#tv svg{display:block;width:100%;height:100%}
+#tv text{font-family:Saira,"Segoe UI",sans-serif}
+.slot path.w{fill:#20274f;transition:fill .08s}.slot.on path.w{fill:var(--mango)}
+.slot text{fill:#f2f4ff;font-weight:600;font-size:25px}.slot.on text{fill:#1b0f00}
+.slot .i{stroke:#6fe3ec;fill:none;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}.slot.on .i{stroke:#1b0f00}
+#wheel{opacity:0;transform:scale(.92);transform-origin:800px 450px;transition:opacity .09s,transform .09s;pointer-events:none}
+#wheel.open{opacity:1;transform:none}
+.hold{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.hold button{background:var(--teal);color:#00191c;font-weight:700;min-height:60px;padding:8px 12px;line-height:1.2;touch-action:none;user-select:none;-webkit-user-select:none}
+.hold #b1{background:var(--yellow);color:#201900}.hold #b2{background:var(--blue);color:#fff}.hold button.down{background:var(--mango);color:#1b0f00}.hold small{display:block;font-size:14px;font-weight:500}
+#pad{margin-top:10px;font-size:15px}
+@media(max-width:600px){#tv{aspect-ratio:1}}
+</style>
+<div id="tv"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="TV preview with the radial menu">
+<g id="desk"></g><rect id="dim" width="1600" height="900" fill="#05060d" opacity="0"/><g id="wheel"></g></svg></div>
+<div class="hold"><button id="b0">Hold L1: windows<small>or hold Q</small></button><button id="b1">Hold R1: actions<small>or hold E</small></button><button id="b2">Hold R2: tools<small>or hold W</small></button></div>
+<p id="pad" role="status">Got a DualSense? Connect it to your Mac and press any button. The screen behind the menu is a stand-in, not FL Studio.</p>
+<style>
+#edit{margin-top:40px;display:grid;gap:18px 32px;grid-template-columns:repeat(3,1fr)}@media(max-width:900px){#edit{grid-template-columns:1fr}}
+#edit header,#edit footer{grid-column:1/-1}
+#edit h3{margin:0 0 8px;font-size:18px}
+.row{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:10px;margin-bottom:8px;color:var(--soft)}
+select{width:100%;background:var(--panel);padding:0 12px}
+footer button{background:var(--panel);padding:0 18px;margin:0 8px 8px 0;font-weight:600}
+#ctl{margin-top:40px}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:4px 32px;margin:12px 0 0}
+dl div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid #2a3160}dt{font-weight:600}dd{margin:0;color:var(--soft);text-align:right}
+</style>
+<section id="edit"><header><h2>Choose what goes where</h2><p>Picking something already on the wheel swaps the two slots.</p></header>
+<div><h3>L1 wheel: windows</h3><div id="e0"></div></div><div><h3>R1 wheel: actions</h3><div id="e1"></div></div><div><h3>R2 wheel: tools</h3><div id="e2"></div></div>
+<footer><button id="copy">Copy my layout</button><button id="reset">Reset</button><span id="said" role="status"></span></footer></section>
+<section id="ctl"><h2>The rest of the controller</h2><p>This is how the controller is set up in the Mac test. Turn off FL Studio's “Typing keyboard to piano” button, or Record, Pattern / song and the tools play notes instead.</p><dl>
+<div><dt>Left stick</dt><dd>Pointer</dd></div><div><dt>Right stick</dt><dd>Scroll</dd></div><div><dt>Cross</dt><dd>Left click</dd></div><div><dt>Circle</dt><dd>Right click</dd></div><div><dt>Square</dt><dd>Play or stop</dd></div><div><dt>Triangle</dt><dd>Plugin picker</dd></div><div><dt>L2, held</dt><dd>Ctrl, for fine knob moves</dd></div><div><dt>R2, tapped</dt><dd>Back to the last tool</dd></div><div><dt>L3, held</dt><dd>Shift</dd></div><div><dt>R3, held</dt><dd>Alt</dd></div><div><dt>Options</dt><dd>Save</dd></div><div><dt>Create</dt><dd>Undo</dd></div></dl></section>
+</main>
+<script>
+{
+// id: [name, shortcut sent to FL Studio, icon path in a 48 by 48 box]
+const A={
+playlist:['Playlist','F5','M6 12h20M14 24h28M6 36h16M30 36h12'],
+piano:['Piano roll','F7','M6 10h36v28H6zM18 10v28M30 10v28M14 10v16h8V10M26 10v16h8V10'],
+mixer:['Mixer','F9','M12 6v36M24 6v36M36 6v36M7 30h10M19 16h10M31 24h10'],
+picker:['Plugin picker','F8','M8 8h12v12H8zM28 8h12v12H28zM8 28h12v12H8zM34 28v12M28 34h12'],
+rack:['Channel rack','F6','M6 14h6M18 14h6M30 14h6M6 24h6M18 24h6M30 24h12M6 34h6M18 34h18'],
+browser:['Browser','Alt+F8','M6 12h14l4 6h18v22H6z'],
+settings:['Settings','F10','M6 16h22M36 16h6M6 32h6M20 32h22M32 10v12M16 26v12'],
+closeall:['Close all','F12','M10 10l28 28M38 10L10 38'],
+save:['Save','Ctrl+S','M8 8h26l6 6v26H8zM16 8v10h14V8M16 40V28h16v12'],
+undo:['Undo','Ctrl+Z','M16 8L6 18l10 10M6 18h22a10 10 0 010 20H16'],
+record:['Record','R','M24 10a14 14 0 100 28 14 14 0 100-28M24 20a4 4 0 100 8 4 4 0 100-8'],
+metro:['Metronome','Ctrl+M','M18 6h12l8 36H10zM24 32L38 10M13 32h22'],
+mode:['Pattern / song','L','M8 16h28l-7-8M40 32H12l7 8'],
+version:['Save version','Ctrl+N','M8 14h22v26H8zM16 14V8h24v24H30M19 21v12M13 27h12'],
+wav:['Export WAV','Ctrl+R','M24 30V6M14 16L24 6l10 10M8 28v14h32V28'],
+open:['Open','Ctrl+O','M6 38V10h12l4 6h16v6M6 38l8-16h30l-8 16z'],
+play:['Play / stop','Space','M14 8l26 16-26 16z'],
+mp3:['Export MP3','Ctrl+Shift+R','M18 36V10l22-4v26M18 36a5 5 0 11-10 0 5 5 0 0110 0M40 32a5 5 0 11-10 0 5 5 0 0110 0'],
+saveas:['Save as','Ctrl+Shift+S','M8 8h24l8 8v24H8zM16 28h16'],
+typing:['Typing keyboard','Ctrl+T','M4 14h40v22H4zM12 22h2M22 22h2M32 22h2M14 30h20'],
+draw:['Draw','P','M8 40l3-10L32 9l7 7-21 21zM27 14l7 7'],
+paint:['Paint','B','M40 6L24 24M18 22l8 8M18 22c-8 0-6 10-12 14 6 6 20 4 20-6'],
+erase:['Delete','D','M24 8a16 16 0 100 32 16 16 0 100-32M13 35L35 13'],
+mute:['Mute','T','M6 18h8L24 9v30l-10-9H6zM31 18l12 12M43 18L31 30'],
+slip:['Slip','S','M6 24h36M14 15l-9 9 9 9M34 15l9 9-9 9M24 12v24'],
+slice:['Slice','C','M10 8h18v32L10 16zM36 8v32'],
+select:['Select','E','M8 17V8h9M31 8h9v9M40 31v9h-9M17 40H8v-9'],
+zoom:['Zoom','Z','M20 7a13 13 0 100 26 13 13 0 100-26M30 30l11 11'],
+listen:['Playback','Y','M6 18h8L24 9v30l-10-9H6zM32 14v20M40 14v20']};
+const DEF=[['playlist','piano','mixer','settings','closeall','browser','picker','rack'],['save','version','wav','metro','record','mode','undo','open'],['draw','paint','select','slice','erase','mute','slip','zoom']];
+const WHERE=['Up','Up right','Right','Down right','Down','Down left','Left','Up left'],KEY='fs-radial-1',TOOL=['draw','paint','erase','mute','slip','slice','select','zoom','listen'],NAME=['Windows','Actions','Tools'],BTN=['L1','R1','R2'],HOLDKEY=['KeyQ','KeyE','KeyW'];
+const ok=l=>Array.isArray(l)&&l.length===3&&l.every(w=>Array.isArray(w)&&w.length===8&&new Set(w).size===8&&w.every(k=>Object.hasOwn(A,k)));
+const $=i=>document.getElementById(i),copyOf=l=>l.map(w=>[...w]),tv=$('tv'),wheel=$('wheel');
+let lay=copyOf(DEF),open=-1,pick=-1,source='',toast='',timer,win='rack',st={play:0,rec:0,metro:0,song:0,saved:1,tool:'Paint'};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s?.length===2)s.push([...DEF[2]]);if(ok(s))lay=s}catch{}
+
+// ---- the stand-in music program behind the menu
+const R=(x,y,w,h,f,r=6)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"/>`,T=(x,y,s,t,f='#aab2d8',a='start')=>`<text x="${x}" y="${y}" font-size="${s}" fill="${f}" text-anchor="${a}" font-weight="600">${t}</text>`;
+const C=['#00b9c8','#ffcc08','#ff8a0a','#2b6fd4'],many=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+const BODY={
+rack:()=>many(5,r=>T(40,96+r*82,24,['Kick','Clap','Hat','Bass','Keys'][r])+many(16,i=>R(150+i*49+(i>>2)*9,70+r*82,40,42,[r===0&&i%4===0,r===1&&i%8===4,r===2&&i%2===0,r===3&&[0,3,6,10,14].includes(i),r===4&&i%8===0][r]?C[r%4]:'#2a3160'))),
+playlist:()=>many(5,r=>R(30,66+r*82,980,68,'#141833')+many(4,i=>(r+i)%3?R(40+i*240,72+r*82,r%2?150:225,56,C[(r+i)%4]):'')),
+piano:()=>many(11,r=>R(30,66+r*37,980,33,r%2?'#141833':'#1b2146',2))+[[40,8],[150,6],[260,4],[370,6],[480,2],[590,4],[700,1],[810,3]].map(([x,r])=>R(x,68+r*37,100,29,C[0])).join(''),
+mixer:()=>many(10,i=>R(36+i*97,66,82,404,'#141833')+R(72+i*97,90,10,320,'#2a3160')+R(54+i*97,130+(i*67)%170,46,24,C[i%4])+T(77+i*97,454,20,i+1,'#aab2d8','middle')),
+browser:()=>many(8,i=>R(30,66+i*51,980,43,i===2?'#2b6fd4':'#141833')+T(54,96+i*51,23,['Projects','Exports','Samples','Drums','Loops','Presets','Recorded','Plugins'][i],'#f2f4ff')),
+picker:()=>many(12,i=>R(30+(i%4)*247,66+(i>>2)*138,232,124,'#141833')+R(50+(i%4)*247,86+(i>>2)*138,192,58,C[i%4])),
+settings:()=>many(5,i=>T(50,106+i*78,26,['Sound delay','Pointer speed','Text size','Autosave','Export folder'][i],'#f2f4ff')+T(990,106+i*78,26,['10 ms','Medium','Large','Every 5 min','Exports'][i],'#6fe3ec','end'))};
+function desk(){
+ $('desk').innerHTML=R(0,0,1600,900,'#171b38',0)+R(0,0,1600,84,'#232a56',0)
+ +R(300,18,48,48,'#2f3870')+(st.play?R(315,31,18,22,'#6fe3ec',2):'<path d="M315 30l20 12-20 12z" fill="#aab2d8"/>')
+ +`<circle cx="386" cy="42" r="15" fill="${st.rec?'#ff4b3e':'#47508c'}"/>`+T(424,52,26,st.song?'Song':'Pattern',C[1])
+ +T(590,52,26,'Metronome '+(st.metro?'on':'off'),st.metro?'#6fe3ec':'#7c86ba')+T(850,52,26,'Tool: '+st.tool,'#ff8a0a')+T(1240,52,26,st.saved?'Saved':'Not saved yet','#aab2d8','end')
+ +(win?`<g transform="translate(280 170)">${R(0,0,1040,500,'#20274f',14)}${T(30,40,28,A[win][0],'#f2f4ff')}${BODY[win]()}</g>`:T(800,430,32,'All windows closed','#7c86ba','middle'))
+ +(toast?R(490,770,620,72,'#05060d',36)+T(800,817,28,toast,'#ffcc08','middle'):'');
+}
+// ---- the wheel
+const P=(r,a)=>[800+r*Math.sin(a),450-r*Math.cos(a)].map(n=>n.toFixed(1)).join(' ');
+function draw(){
+ if(open<0){wheel.classList.remove('open');$('dim').setAttribute('opacity',0);return}
+ const g=.022,s=Math.PI/8,ro=390,ri=172;
+ wheel.innerHTML='<circle cx="800" cy="450" r="402" fill="#0b0e1f" opacity=".94"/>'+lay[open].map((k,i)=>{
+  const a=i*Math.PI/4,b=a-s+g,c=a+s-g,o=i===pick?ro+16:ro,d=g*ro/ri/1.4,[x,y]=P(290,a).split(' ').map(Number),n=A[k][0].split(/ (?!\/)(?<!\/ )/);
+  return `<g class="slot${i===pick?' on':''}"><path class="w" d="M${P(ri,a-s+d)}L${P(o,b)}A${o} ${o} 0 0 1 ${P(o,c)}L${P(ri,a+s-d)}A${ri} ${ri} 0 0 0 ${P(ri,a-s+d)}Z"/><path class="i" transform="translate(${x-24} ${y-50})" d="${A[k][2]}"/>${n.map((t,j)=>`<text x="${x}" y="${y+28+j*27}" text-anchor="middle">${t}</text>`).join('')}</g>`}).join('')
+  +`<circle cx="800" cy="450" r="156" fill="#141833"/>`+(pick<0?T(800,444,30,NAME[open],'#f2f4ff','middle')+T(800,482,23,'Let go to cancel','#aab2d8','middle')
+  :T(800,444,A[lay[open][pick]][0].length>12?27:32,A[lay[open][pick]][0],'#f2f4ff','middle')+T(800,484,25,A[lay[open][pick]][1],'#ffcc08','middle'));
+ wheel.classList.add('open');$('dim').setAttribute('opacity',.55);
+}
+function start(w,from){if(open>=0)return;open=w;pick=-1;source=from;if(toast){toast='';desk()}$('b'+w).classList.add('down');draw()}
+function aim(x,y,min){if(open<0)return;const d=Math.hypot(x,y),was=pick;let n=-1;
+ if(d>=min){const t=(Math.atan2(x,-y)/(Math.PI/4)+8)%8;n=Math.round(t)%8;
+  if(was>=0&&n!==was){let e=Math.abs(t-was);e=Math.min(e,8-e);if(e<.6)n=was}}  // sticks to a slot near its edge
+ if(n!==was){pick=n;draw()}}
+function finish(send){if(open<0)return;const k=pick>=0&&send?lay[open][pick]:null;$('b'+open).classList.remove('down');open=pick=-1;draw();if(k)run(k)}
+function run(k){
+ if(BODY[k])win=k;else if(k==='closeall')win='';else if(TOOL.includes(k))st.tool=A[k][0];
+ else if(k==='play')st.play^=1;else if(k==='record')st.rec^=1;else if(k==='metro')st.metro^=1;else if(k==='mode')st.song^=1;
+ else if(/^save|version/.test(k))st.saved=1;else if(k==='undo')st.saved=0;
+ if(k==='record')st.saved=0;
+ toast=`${A[k][0]}: sends ${A[k][1]}`;desk();clearTimeout(timer);timer=setTimeout(()=>{toast='';desk()},2200)}
+// ---- mouse and touch
+let held=null,mouse=[0,0];
+const rel=e=>{const r=tv.getBoundingClientRect();return[e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2,Math.max(r.width/1600,r.height/900)*120]};
+[0,1,2].forEach(w=>{const b=$('b'+w);
+ b.addEventListener('pointerdown',e=>{if(e.button||open>=0)return;e.preventDefault();b.setPointerCapture(e.pointerId);held={id:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse'};start(w,'pointer')});
+ b.addEventListener('contextmenu',e=>e.preventDefault())});
+addEventListener('pointermove',e=>{mouse=rel(e);
+ if(source==='pointer'&&held?.id===e.pointerId){const r=tv.getBoundingClientRect(),over=e.clientY>r.top&&e.clientY<r.bottom&&!held.touch;
+  over?aim(...mouse):aim(e.clientX-held.x,e.clientY-held.y,28)}
+ else if(source==='key')aim(...mouse)});
+addEventListener('pointerup',e=>{if(source==='pointer'&&held?.id===e.pointerId){finish(true);held=null}});
+addEventListener('pointercancel',()=>{if(source==='pointer')finish(false);held=null});
+// ---- keyboard: Q or E held, aim with the mouse or the arrow keys
+const arrows=new Set(),ARW={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.target.tagName==='SELECT')return;
+ const w=HOLDKEY.indexOf(e.code);if(w>=0&&!e.repeat){start(w,'key');return}
+ if(e.key==='Escape')finish(false);
+ if(open>=0&&ARW[e.key]){e.preventDefault();arrows.add(e.key);aim([...arrows].reduce((s,k)=>s+ARW[k][0],0),[...arrows].reduce((s,k)=>s+ARW[k][1],0),.5)}});
+addEventListener('keyup',e=>{arrows.delete(e.key);if(source==='key'&&e.code===HOLDKEY[open])finish(true)});
+addEventListener('blur',()=>{arrows.clear();finish(false)});
+// ---- controller
+let loop=0,named='';
+function poll(){loop=0;let pads=[];try{pads=[...navigator.getGamepads()].filter(Boolean)}catch{}
+ const p=pads[0];if(!p)return;
+ if(named!==p.id){named=p.id;$('pad').textContent='Controller connected. Hold L1, R1 or R2, aim with either stick, and let go.'}
+ const l=[4,5,7].map(i=>p.buttons[i]?.pressed);
+ if(open<0){if(l.filter(Boolean).length===1&&!poll.wait)start(l.findIndex(Boolean),'pad')}
+ if(!l.some(Boolean))poll.wait=false;
+ if(source==='pad'&&open>=0){if(!l[open])finish(true);else if(p.buttons[1]?.pressed){poll.wait=true;finish(false)}
+  else{const s=[[p.axes[0]||0,p.axes[1]||0],[p.axes[2]||0,p.axes[3]||0]].sort((a,b)=>Math.hypot(...b)-Math.hypot(...a))[0];aim(...s,.45)}}
+ loop=requestAnimationFrame(poll)}
+addEventListener('gamepadconnected',()=>{if(!loop)poll()});
+// ---- choosing slots
+function save(){try{localStorage.setItem(KEY,JSON.stringify(lay))}catch{}}
+function form(){[0,1,2].forEach(w=>{$('e'+w).innerHTML=lay[w].map((k,i)=>`<label class="row" for="s${w}${i}"><span>${WHERE[i]}</span><select id="s${w}${i}">${Object.entries(A).map(([id,a])=>`<option value="${id}"${id===k?' selected':''}>${a[0]} (${a[1]})</option>`).join('')}</select></label>`).join('');
+ lay[w].forEach((_,i)=>$(`s${w}${i}`).addEventListener('change',e=>{const j=lay[w].indexOf(e.target.value);if(j>=0)lay[w][j]=lay[w][i];lay[w][i]=e.target.value;save();form();$(`s${w}${i}`).focus()}))})}
+$('reset').onclick=()=>{lay=copyOf(DEF);save();form();$('said').textContent='Back to the first layout.'};
+$('copy').onclick=async()=>{const t=lay.map((w,n)=>BTN[n]+': '+w.map((k,i)=>`${WHERE[i]} = ${A[k][0]}`).join(', ')).join('\n');
+ try{await navigator.clipboard.writeText(t);$('said').textContent='Copied. Paste it in the chat.'}catch{$('said').textContent=t}};
+desk();form();draw();
+}
+</script></body></html>
