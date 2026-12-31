@@ -53,5 +53,16 @@ int main(void)
     assert(ps5_picture_paint(&bottom, &p2, &some) && bottom.bits[0] == 0x204060 && bottom.bits[45] == 0xaa && bottom.bits[41] == 0);
     RECT off = {-45, -2, 5, 18}, part = {0, 0, W, H}; memset(screen, 0, sizeof(screen));
     ps5_picture_draw(screen, W, &bottom, &off, &part); assert(at(0, 0) == 0xaa && at(4, 17) == 0xaa && at(5, 0) == 0 && at(0, 18) == 0);
+    /* the text pointer, an up-down arrow, an arrow and a plain line */
+    static const char *const shapes[4][16] = {
+        { "### ###", "   #   ", "   #   ", "   #   ", "   #   ", "   #   ", "   #   ", "   #   ", "   #   ", "   #   ", "   #   ", "   #   ", "   #   ", "   #   ", "   #   ", "### ###" },
+        { "    #    ", "   ###   ", "  #####  ", " ####### ", "    #    ", "    #    ", "    #    ", "    #    ", "    #    ", "    #    ", "    #    ", "    #    ", " ####### ", "  #####  ", "   ###   ", "    #    " },
+        { "#      ", "##     ", "###    ", "####   ", "#####  ", "###### ", "#######", "#######", "#######", "###### ", "## ##  ", "#  ##  ", "    ## ", "    ## ", "     ##", "     ##" },
+        { "###", "###", "###", "###", "###", "###", "###", "###", "###", "###", "###", "###", "###", "###", "###", "###" } };
+    for (int k = 0; k < 4; k++) {
+        static UINT32 im[32 * 32]; const int wide = (int)strlen(shapes[k][0]); RECT bx = {5, 6, 5 + wide, 22}; memset(im, 0, sizeof(im));
+        for (int y = 0; y < 16; y++) for (int x = 0; x < wide; x++) if (shapes[k][y][x] == '#') im[(y + 6) * 32 + x + 5] = 0xffffffff;
+        assert(ps5_text_pointer(im, 32, &bx) == (k == 0));
+    }
     puts("ok"); return 0;
 }

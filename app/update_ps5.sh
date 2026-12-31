@@ -33,7 +33,9 @@ if [ ! -f "$keep/win32u.prx" ]; then
     if [ -f "$keep/try" ] && [ "$(sum < "$keep/try")" = $first ]; then mv "$keep/try" "$keep/win32u.prx"; break; fi
   done
   rm -f "$keep/try"
-  [ -f "$keep/win32u.prx" ] || { echo "STOP: could not save a copy of the old display module, so nothing was changed."; exit 1; }
+  # A setup installed with 0.5.0 or later never had the old one: keep the module it has now.
+  [ -f "$keep/win32u.prx" ] || curl -sf -m 60 -Q SELF -o "$keep/win32u.prx" "$root$app/$display" || curl -sf -m 60 -o "$keep/win32u.prx" "$root$app/$display"
+  [ -s "$keep/win32u.prx" ] || { rm -f "$keep/win32u.prx"; echo "STOP: could not save a copy of the old display module, so nothing was changed."; exit 1; }
   echo "old display module saved in $keep"
 fi
 # Only the [input] part of the profile changes.

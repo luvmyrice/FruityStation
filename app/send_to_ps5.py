@@ -22,23 +22,8 @@ def exists(f, path):
     try: f.size(path); return True
     except ftplib.error_perm: return False
 
-def main():
-    args = [a for a in sys.argv[1:] if a != "--package"]
-    package = pathlib.Path.home() / "Desktop/FruityStation-PS5"
-    if "--package" in sys.argv: package = pathlib.Path(sys.argv[sys.argv.index("--package") + 1]); args.remove(str(package))
-    if not args: die("give the PS5's address, for example 192.168.1.50")
-    ip, port = args[0], int(args[1]) if len(args) > 1 else 2121
-    if not (package / "homebrew").is_dir() or not (package / "fruitystation").is_dir(): die(f"no finished package in {package}. Run make_app.py first.")
-    try: f = connect(ip, port)
-    except OSError as e: die(f"no FTP server at {ip} port {port} ({e}). Start the FTP payload on the PS5 and check the address.")
-    if there(f, "/data/fruitystation/prefixes/fl-studio") and not exists(f, MARK):
-        die("FruityStation is already set up on this PS5, with your projects and license. Nothing was copied. For an update run: bash app/update_ps5.sh " + ip)
-    work, folders = [], []
-    for part, target in (("homebrew", "/data/homebrew"), ("fruitystation", "/data/fruitystation")):
-        for root, dirs, files in os.walk(package / part):
-            rel = pathlib.Path(root).relative_to(package / part).as_posix(); base = target if rel == "." else f"{target}/{rel}"
-            folders.append(base)
-            for n in files: work.append((pathlib.Path(root) / n, f"{base}/{n}"))
+def transfer(f, ip, port, work, folders, mark):
+    """Makes the folders and copies the files, four at a time. Closes f."""
     print(f"Making {len(folders)} folders")
     def folder(path):
         try: f.mkd(path)
@@ -46,8 +31,9 @@ def main():
             if not there(f, path): die(f"the PS5 refused to make {path}")
         try: f.voidcmd(f"SITE CHMOD 777 {path}")
         except ftplib.all_errors: pass
-    folder("/data/fruitystation")
-    f.storbinary(f"STOR {MARK}", io.BytesIO(b"copy not complete\n"))
+    if mark:
+        folder("/data/fruitystation")
+        f.storbinary(f"STOR {MARK}", io.BytesIO(b"copy not complete\n"))
     for path in folders:
         if path != "/data/homebrew" or not there(f, path): folder(path)
     f.quit()
@@ -89,6 +75,25 @@ def main():
         print(f"\r{done / 1e9:.2f} of {total / 1e9:.2f} GB, {state['files']} of {len(work)} files, {speed / 1e6:.0f} MB/s   ", end="", flush=True)
     print()
     if state["failed"]: die(f"{len(state['failed'])} files were not copied, the first is {state['failed'][0]}. Run this again to go on.")
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--package"]
+    package = pathlib.Path.home() / "Desktop/FruityStation-PS5"
+    if "--package" in sys.argv: package = pathlib.Path(sys.argv[sys.argv.index("--package") + 1]); args.remove(str(package))
+    if not args: die("give the PS5's address, for example 192.168.1.50")
+    ip, port = args[0], int(args[1]) if len(args) > 1 else 2121
+    if not (package / "homebrew").is_dir() or not (package / "fruitystation").is_dir(): die(f"no finished package in {package}. Run make_app.py first.")
+    try: f = connect(ip, port)
+    except OSError as e: die(f"no FTP server at {ip} port {port} ({e}). Start the FTP payload on the PS5 and check the address.")
+    if there(f, "/data/fruitystation/prefixes/fl-studio") and not exists(f, MARK):
+        die("FruityStation is already set up on this PS5, with your projects and license. Nothing was copied. For an update run: bash app/update_ps5.sh " + ip)
+    work, folders = [], []
+    for part, target in (("homebrew", "/data/homebrew"), ("fruitystation", "/data/fruitystation")):
+        for root, dirs, files in os.walk(package / part):
+            rel = pathlib.Path(root).relative_to(package / part).as_posix(); base = target if rel == "." else f"{target}/{rel}"
+            folders.append(base)
+            for n in files: work.append((pathlib.Path(root) / n, f"{base}/{n}"))
+    transfer(f, ip, port, work, folders, True)
     f = connect(ip, port)
     # Program files are left out: some PS5 FTP servers report the size of their unpacked form.
     wrong = [d for s, d in work if d.endswith((".dll", ".exe", ".reg", ".nls", ".ttf")) and f.size(d) != s.stat().st_size]

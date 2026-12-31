@@ -1,4 +1,4 @@
-# FruityStation 0.6.2 beta
+# FruityStation 0.6.3 beta
 
 Runs the official Windows version of FL Studio 2026 on a jailbroken PS5. You bring your own official copy.
 **Official FL Studio only. Cracked copies are not supported in any way.**
@@ -6,9 +6,9 @@ Unofficial project, not affiliated with Sony or Image-Line. Contains no FL Studi
 
 ## Install
 You need a PS5 that is already jailbroken with ShadowMountPlus and an FTP payload, the **Windows** FL Studio installer downloaded from
-[image-line.com](https://www.image-line.com/fl-studio/download) (the same file is the free trial and the full version), and a Mac with about 15 GB free. Download `FruityStation-0.6.2-beta.zip` from Releases, not the source code.
+[image-line.com](https://www.image-line.com/fl-studio/download) (the same file is the free trial and the full version), and a Mac with about 15 GB free. Download `FruityStation-0.6.3-beta.zip` from Releases, not the source code.
 
-    cd ~/Downloads; [ -d FruityStation-0.6.2-beta ] || unzip -q FruityStation-0.6.2-beta.zip; bash FruityStation-0.6.2-beta/install.sh
+    cd ~/Downloads; [ -d FruityStation-0.6.3-beta ] || unzip -q FruityStation-0.6.3-beta.zip; bash FruityStation-0.6.3-beta/install.sh
 
 It installs FL Studio in its own Wine folder on the Mac, builds the PS5 app and copies it to the PS5. If it stops, run it again: it goes on
 where it was. It never overwrites a FruityStation that is already on the PS5. For an update, close FruityStation on the PS5 and run
@@ -22,7 +22,7 @@ unlock it. Projects saved in the trial open again once you do.
 ### Have a license? Sign in
 This is the way to activate: no license files, no folders. On the PS5, in FL Studio:
 1. Help > Unlock FL Studio > **Unlock with account**.
-2. Type your Image-Line email and password. A two-finger touchpad press opens the PS5's keyboard.
+2. Type your Image-Line email and password. The PS5's keyboard opens when you click the box; if it doesn't, press the touchpad with two fingers.
 3. Enter the code Image-Line emails you.
 4. Choose not to restart yet. Press the touchpad, pick Close FL Studio, and open FruityStation again.
 
@@ -37,22 +37,27 @@ Reports, questions and requests about cracked copies will be closed without help
 Set the audio buffer to 512 in Settings > Audio, and turn off
 "Typing keyboard to piano". Keep Sony's update servers blocked. The finished app holds your copy of FL Studio, so don't share it.
 
-## Status, 30 December 2026
+## Status, 31 December 2026
 Confirmed on one PS5 (Digital Edition, firmware 14.23), by its owner's tests, recordings and logs:
 - FL Studio 26.2.3 opens, plays, saves, reopens and exports; "Unlock with account" works and lasts.
 - Mixer, plugin picker, Parametric EQ 2, Effector, Fruity Delay 3, FLEX loading, audio clips, stretching, consolidating to a WAV.
 - The three wheels, the touchpad menu, see-through windows without black boxes, closing with a question about unsaved work.
 - Clean audio at a 512 sample buffer (11 ms at 48 kHz). It crackles below that.
+- `install.sh` from start to finish: about 25 minutes.
+- The PS5's keyboard opens by itself when you click a text box.
 
-New in 0.6, not yet confirmed on a PS5: the welcome screen, `install.sh` and `app/send_to_ps5.py` (tested against a test
-FTP server that drops connections). Also unconfirmed: FL Studio's own Restart button, other consoles, USB mouse and keyboard, recording,
+Known problem: the PS5's keyboard only adds text. It starts empty when something already has a name (tracks, clips), and it can't erase
+that name. A USB keyboard may get around this, but that is untested.
+
+Not confirmed yet: the welcome screen, FL Studio's own Restart button, other consoles, USB mouse and keyboard, recording,
 third-party plugins, long sessions. Not working: MIDI keyboards, and "Unlock with file" went back to trial after a restart.
 
 ## Controls
 Left stick pointer, right stick scroll, Cross click, Circle right click, Square play/stop, Triangle Escape, d-pad arrows, L2 Ctrl, L3 Shift,
 R3 Alt, Options save. Hold L1 (windows), R1 (actions) or R2 (tools), aim, let go; Circle cancels, and a quick tap of R2 goes back to the last tool.
 Press the touchpad for the menu: help, save, keyboard, close. Close FL Studio there; holding Cross for 3 seconds leaves a stuck FL Studio
-without saving. A two-finger press opens the PS5's keyboard.
+without saving. The PS5's keyboard opens when you click a text box, unless you typed on a USB keyboard in the last five minutes. A two-finger
+touchpad press opens it too.
 
 # For developers
 
@@ -71,15 +76,17 @@ kstuff, the ELF loader on port 9021, and ShadowMountPlus to show the app on the 
 Test the probe package first. Both packages use the same two folders on the PS5, so move `/data/fruitystation` away before
 copying the other one, and never delete it once it holds your projects. Logs are under `/data/fruitystation/logs`.
 
-Licenses: the finished app as a whole is under GPL-3.0 (`app/LICENSE-GPL-3.0.txt`), and its sources and build steps are in
+Licenses: the finished app as a whole is under GPL-3.0 (`LICENSE`), and its sources and build steps are in
 `app/versions.env`, `app/fixed-profile.patch` and `app/build_shell.sh`. The icon is FruityStation's own mango and FS logo; `art/logo.png` is the full version with the name.
 
 The display module `app/runtime/win32u.prx` is Wine's win32u (LGPL-2.1-or-later) from the same sources as the kit, plus
 `runtime/win32u-see-through-windows.patch`. `runtime/build_win32u.sh` builds it; without the patch the result is the kit's file, byte for byte.
 
 The welcome screen and menu are `native/fruity_menu.h` in the patch; `menu/bake_menu.py` makes its letters and logo. Each install gets its own
-Windows machine ID. `docs/` is the showcase page. `tools/make_release.sh` makes the release zip and a draft release.
+Windows machine ID. `docs/` is the showcase page. `tools/make_release.sh` makes the release zip and a draft release;
+`tools/publish.sh` does that, checks the repository's history for private files, and makes it all public.
 `tools/clean_test.py` puts a working setup aside on the PS5 and the Mac to test a first-time install, and brings it back.
+`tools/installer_test.py` runs Image-Line's own installer on the PS5 in a separate Windows folder, to find out whether a computer is needed at all.
 
 ## 0b. Radial menu (new in 0.3.0)
 `prototype/radial-menu.html` is the clickable design. `radial/` is the working menu: `core.h` aims and draws it, with no Windows calls,
