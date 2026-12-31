@@ -1,18 +1,23 @@
-# FruityStation 0.6.5 beta
+# FruityStation 0.7.0 beta
 
-Runs the official Windows version of FL Studio 2026 on a jailbroken PS5. You bring your own official copy.
+Runs the official Windows version of FL Studio 2026 on a jailbroken PS5. No computer needed: the PS5 downloads FL Studio from Image-Line itself.
 **Official FL Studio only. Cracked copies are not supported in any way.**
 Unofficial project, not affiliated with Sony or Image-Line. Contains no FL Studio or Sony files.
 
+![Synthia, on FruityStation's setup screen](docs/media/setup.jpg)
+
 ## Install
-You need a PS5 that is already jailbroken with ShadowMountPlus and an FTP payload, the **Windows** FL Studio installer downloaded from
-[image-line.com](https://www.image-line.com/fl-studio/download) (the same file is the free trial and the full version), and a Mac with about 15 GB free. Download `FruityStation-0.6.5-beta.zip` from Releases, not the source code.
+You need a PS5 that is already jailbroken with ShadowMountPlus, about 10 GB of free space, and internet or a USB stick.
 
-    cd ~/Downloads; [ -d FruityStation-0.6.5-beta ] || unzip -q FruityStation-0.6.5-beta.zip; bash FruityStation-0.6.5-beta/install.sh
+1. Get `FAKE20260.zip` from [Releases](https://github.com/luvmyrice/FruityStation/releases), unzip it, and copy the `FAKE20260` folder to `/data/homebrew` on the PS5.
+2. Open FruityStation. It prepares itself (about a minute), then Synthia asks where FL Studio comes from:
+   - **Download from Image-Line:** about 1 GB, straight from their server.
+   - **Use a USB stick:** the Windows installer from [image-line.com](https://www.image-line.com/fl-studio/download) in the top folder of an exFAT stick, with its own name.
+3. Image-Line's own installer opens. Keep the folders it suggests. It takes about 20 minutes; after Finish, wait half a minute.
+4. Choose Open FL Studio.
 
-It installs FL Studio in its own Wine folder on the Mac, builds the PS5 app and copies it to the PS5. If it stops, run it again: it goes on
-where it was. It never overwrites a FruityStation that is already on the PS5. For an update, close FruityStation on the PS5 and run
-`bash app/update_ps5.sh <PS5 address>`.
+Only Image-Line's original file is accepted: its signature, the certificate company behind it and the name on it are all checked.
+Everything you make is in `/data/fruitystation`, apart from the app, so a new version never touches it. To update, replace the app folder.
 
 ### No license yet? The trial works
 FL Studio starts in trial mode, and that is a good way to see if FruityStation suits you. Image-Line's trial has all the features, no time limit,
@@ -34,22 +39,23 @@ can predict, on a console that is already running unofficial software. FruitySta
 Reports, questions and requests about cracked copies will be closed without help. The trial is free, so there is no need for one.
 
 ### Then
-Set the audio buffer to 512 in Settings > Audio, and turn off
-"Typing keyboard to piano". Keep Sony's update servers blocked. The finished app holds your copy of FL Studio, so don't share it.
+Set the audio buffer to 512 in Settings > Audio (1024 for big projects), and turn off
+"Typing keyboard to piano". Keep Sony's update servers blocked.
 
 ## Status, 31 December 2026
 Confirmed on one PS5 (Digital Edition, firmware 14.23), by its owner's tests, recordings and logs:
 - FL Studio 26.2.3 opens, plays, saves, reopens and exports; "Unlock with account" works and lasts.
 - Mixer, plugin picker, Parametric EQ 2, Effector, Fruity Delay 3, FLEX loading, audio clips, stretching, consolidating to a WAV.
 - The three wheels, the touchpad menu, see-through windows without black boxes, closing with a question about unsaved work.
-- Clean audio at a 512 sample buffer (11 ms at 48 kHz). It crackles below that.
-- `install.sh` from start to finish: about 25 minutes.
+- Clean audio at a 512 sample buffer (11 ms at 48 kHz) in most projects. It crackles below that; one big demo needed 1024.
+- The whole setup without a computer: the first start, the download, the check of the real installer, the install, and FL Studio opening. A USB stick works too.
+- The welcome screen, and 44 minutes in one session, most of it idle.
 - The PS5's keyboard opens by itself when you click a text box, shows the name that is there, and replaces or erases it.
 
 Boxes for passwords and signing in always start empty.
 
-Not confirmed yet: the welcome screen, FL Studio's own Restart button, other consoles, USB mouse and keyboard, recording,
-third-party plugins, long sessions. Not working: MIDI keyboards, and "Unlock with file" went back to trial after a restart.
+Not confirmed yet: FL Studio's own Restart button, other consoles, USB mouse and keyboard, recording,
+third-party plugins, long working sessions, and refusing a fake installer (tested on a PC only). Not working: MIDI keyboards, and "Unlock with file" went back to trial after a restart.
 
 ## Controls
 Left stick pointer, right stick scroll, Cross click, Circle right click, Square play/stop, Triangle Escape, d-pad arrows, L2 Ctrl, L3 Shift,
@@ -59,6 +65,16 @@ without saving. The PS5's keyboard opens when you click a text box, unless you t
 touchpad press opens it too.
 
 # For developers
+
+## The store app
+    python3 app/make_app.py --store --zip FAKE20260.zip    # needs the crypt32 module from the GitHub build in Downloads
+
+That is the released file. `setup/` is the setup screen, with its own README. `tools/store_check.py` puts the packed app on a PS5 for a last look,
+`tools/first_start_test.py` tests a first start and puts your own setup back, `tools/publish.sh` makes the release, and `tools/submit_store.sh`
+proposes it to ProsperoStore. Raise `VERSION` for every release: `app/set_version.py` makes the PS5's version number from it.
+
+## The old way, with a Mac
+Until 0.6.5, a Mac installed FL Studio and built the app (`install.sh`). It still works from the 0.6.5 release, and the steps below describe it.
 
 ## 0. The separate steps
 `app/make_app.py` makes the package on your Mac. It takes the PS5 Wine runtime from Playden's kit 0.52 (downloaded once, checked against

@@ -11,8 +11,11 @@
 - [ ] Maybe later: FruityStation's own on-screen keyboard, drawn over FL Studio and typing straight into the box
 
 ## Next: install without a computer, and ProsperoStore
-- [ ] PS5: Image-Line's installer runs (`tools/installer_test.py`), and the FL Studio it installs opens
-- [ ] First start: "Download from Image-Line" (from their own server, checked to be their file) or an installer from USB. Never bundled: their terms do not allow others to offer it.
+- [x] PS5: Image-Line's installer runs (`tools/installer_test.py`), and the FL Studio it installs opens and plays a demo project (31 December 2026, 26.2.3; under half an hour)
+- [x] PS5: after the installer the setup screen comes back and starts FL Studio
+- [x] PS5: check the installer: signed by Image-Line and unchanged; say so when the version is not tested yet
+- [ ] Updates never by themselves, and a way back to the last FL Studio that worked
+- [x] PS5: first start without a computer, full install and FL Studio (31 December 2026, one console), with Synthia (`art/README.md`) as the background: "Download from Image-Line" (from their own server, checked to be their file) or an installer from USB. Never bundled: their terms do not allow others to offer it.
 - [ ] Store package: a zip of the app folder with the Windows runtime, a new contentVersion, a LICENSE file, a public repository
 
 ## Then, in this order
@@ -25,4 +28,7 @@
 - [ ] MIDI keyboards
 - [ ] Pad mode: finger drumming on the DualSense
 - [ ] A Windows installer for FruityStation
-- [ ] Home screen background
+- [ ] Home screen background: the pictures are in the app, but did not show on the test PS5, where FruityStation was added before they existed (ShadowMountPlus copies them only when it first adds an app; copying them to /user/appmeta by hand was not enough). See if a fresh install shows them.
+
+## Choppy sound in big projects
+The demo "Chan Gibbons x Ceebeaats - Time" is choppy at 512 and clean at 1024 (PS5, 31 December 2026), while the title takes every block on time and only about 3.3 of 16 cores are busy. First thing to try: `thread_scheduling = true` under `[runtime]` in the profile, which makes Windows thread priorities count. Untested with FL Studio.

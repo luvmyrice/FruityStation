@@ -36,6 +36,8 @@ class Handler(socketserver.StreamRequestHandler):
                         st = os.stat(self.server.root + self.cwd + "/" + n); d = os.path.isdir(self.server.root + self.cwd + "/" + n)
                         c.sendall(f"{'d' if d else '-'}rwxrwxrwx 1 0 0 {st.st_size} Dec 31 01:32 {n}\r\n".encode())
                 c.close(); self.say("226 ok")
+            elif cmd == "STOR" and full.endswith(".profile") and os.path.exists(full) and not os.stat(full).st_mode & 2:
+                self.say("550 Permission denied")   # the app's own file, as on the PS5
             elif cmd == "STOR":
                 self.say("150 go"); c, _ = data.accept(); data.close()
                 with self.server.lock: self.server.stored += 1; drop = self.server.drop and self.server.stored % self.server.drop == 0

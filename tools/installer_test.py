@@ -35,7 +35,7 @@ def profile(f, exe, arch):
         key = line.split(" = ")[0]
         new = {"executable": exe, "working_directory": exe.rsplit("\\", 1)[0], "prefix": "setup-test", "architecture": arch}.get(key)
         out.append(f"{key} = {new}" if new else line)
-    f.storbinary(f"STOR {PROFILE}", io.BytesIO(("\n".join(out) + "\n").encode()))
+    send.replace(f, PROFILE, ("\n".join(out) + "\n").encode())
     if "prefix = setup-test" not in read(f, PROFILE): die("the settings were not changed on the PS5. Close FruityStation and try again.")
 
 def wait(text):
@@ -71,7 +71,7 @@ def main(a=None):
         machine(exe); every_step(ip, port, exe); return
     if a[0] == "back":
         if not KEEP.is_file(): die("nothing to put back")
-        f.storbinary(f"STOR {PROFILE}", io.BytesIO(KEEP.read_bytes())); f.quit()
+        send.replace(f, PROFILE, KEEP.read_bytes()); f.quit()
         print("DONE. FruityStation opens your normal FL Studio again. The test folder is still on the PS5."); return
     if a[0] == "run":
         base = f"{PREFIX}/drive_c/Program Files/Image-Line"

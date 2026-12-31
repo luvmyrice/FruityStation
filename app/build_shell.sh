@@ -11,3 +11,4 @@ PS5_NATIVE_FOUNDATION=$foundation PW_FOUNDATION_READY=1 PW_TITLE_ID=FAKE20260 PW
   PW_TITLE_ICON=$here/icon0.png PW_DATA_ROOT=/data/fruitystation PW_FIXED_PROFILE=fl-studio \
   PW_LAPY_HELPER_ELF=$helper/lapy.elf PW_LAPY_HELPER_MANIFEST=$helper/lapy-manifest.json bash tools/build_native.sh
 rm -rf "$here/shell/FAKE20260"; mkdir -p "$here/shell"; cp -R dist/FAKE20260 "$here/shell/"
+python3 "$here/set_version.py"

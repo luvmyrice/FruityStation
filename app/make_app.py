@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Puts the FruityStation PS5 app together on your computer.
 
-usage: python3 app/make_app.py [--probe] [--replace] [--crypt32 FILE] [--import DIR] [--kit FILE] [--out DIR]
+usage: python3 app/make_app.py [--store] [--probe] [--replace] [--crypt32 FILE] [--import DIR] [--kit FILE] [--out DIR]
 
 --probe     builds the small test package: the FruityStation probe instead of FL Studio
+--store     builds the app that needs no computer: it holds an empty Windows folder and the setup screen, and
+            FL Studio is downloaded from Image-Line on the PS5. No FL Studio files are used.
+--zip FILE  with --store: also packs it the way ProsperoStore wants it, with FAKE20260/ at the top
 --replace   deletes the package an earlier run made in the same place
 Your FL Studio files are only copied from your own import folder. No license is copied."""
-import argparse, hashlib, pathlib, re, shutil, stat, subprocess, sys, tempfile, uuid, zipfile
+import argparse, hashlib, pathlib, re, shutil, stat, subprocess, sys, tempfile, uuid, zipfile, zlib
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 HOME = pathlib.Path.home()
@@ -95,18 +98,58 @@ def fl_folder(folder):
     if not exes: die(f"no FL64.exe in {folder}. Run import/prepare_import.sh first.")
     return exes[-1].parent.name
 
+def pack(app, target):
+    """The same app gives the same zip, whoever packs it."""
+    print("Packing " + target.name); target.unlink(missing_ok=True)
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        for p in [app] + sorted(app.rglob("*")):
+            i = zipfile.ZipInfo(p.relative_to(app.parent).as_posix() + ("/" if p.is_dir() else ""), (2027, 1, 1, 0, 0, 0)); i.create_system = 3
+            i.external_attr = ((0o40755 << 16) | 16) if p.is_dir() else 0o100755 << 16
+            if p.is_dir(): z.writestr(i, b""); continue
+            i.compress_type = zipfile.ZIP_DEFLATED
+            with p.open("rb") as h, z.open(i, "w") as t: shutil.copyfileobj(h, t, 1 << 20)
+    if target.stat().st_size >= 2 << 30: die("the zip is over GitHub's 2 GB limit")
+    print(f"PACKED: {target.stat().st_size / 1e6:.0f} MB, SHA-256 {digest(target)}")
+
+def finish_store(app, data, prefix, out):
+    """Moves the Windows folder into the app, with a list of what is in it. The app copies it on its first start."""
+    home = prefix / "drive_c/FruityStation"; setup = ROOT / "setup"
+    shutil.copy(setup / "setup.exe", home); shutil.copytree(setup / "pages", home / "pages"); (prefix / "drive_c/Setup").mkdir()
+    normal = (HERE / "profiles/fl-studio.profile").read_text(); (home / "fl-studio.profile").write_text(normal)
+    change = {"executable": "C:\\FruityStation\\setup.exe", "working_directory": "C:\\FruityStation", "cross": "key:enter", "circle": "key:escape"}
+    lines = [f"{k} = {change[k]}" if (k := l.split(" = ")[0]) in change else l for l in normal.splitlines()]
+    if sum(l.split(" = ")[0] in change for l in lines) != len(change): die("the normal profile has changed: setup.profile cannot be made from it")
+    own = app / "fruity"; own.mkdir(); (own / "setup.profile").write_text("\n".join(lines) + "\n"); (own / "profiles.lst").write_text("fl-studio.profile\n")
+    (own / "first-start.bgra").write_bytes(zlib.decompress((setup / "first-start.bgra.z").read_bytes()))
+    for n in ("pic0.dds", "pic1.dds"): (app / "sce_sys" / n).write_bytes(zlib.decompress((HERE / "pic0.dds.z").read_bytes()))   # Synthia on the home screen and while it starts
+    shutil.copy(ROOT / "LICENSE", app / "LICENSE"); shutil.copy(ROOT / "art/README.md", app / "licenses/fruitystation-artwork.md")
+    for p in out.rglob(".DS_Store"): p.unlink()
+    bottle = own / "bottle"; shutil.move(str(prefix), str(bottle)); shutil.rmtree(data)
+    folders = [p for p in sorted(bottle.rglob("*")) if p.is_dir()]; files = [p for p in sorted(bottle.rglob("*")) if p.is_file()]
+    rel = lambda p: p.relative_to(bottle).as_posix(); total = sum(p.stat().st_size for p in files)
+    (own / "bottle.lst").write_bytes("".join([f"D {rel(p)}\n" for p in folders] + [f"F {p.stat().st_size} {rel(p)}\n" for p in files] + [f"END {len(files)} {total}\n"]).encode())
+    print("5/5 Checking the result")
+    for p in app.rglob("*"):
+        if p.is_file() and p.suffix in (".prx", ".bin", ".elf"): p.chmod(0o755)
+    if any(p.is_symlink() for p in app.rglob("*")): die("links found, which the PS5 cannot store")
+    bad = [p for p in app.rglob("*") if p.name.lower().startswith(("fl64", "flengine", "flstudio")) or "image-line" in p.name.lower()]
+    if bad: die(f"{bad[0]} must not be in the store app")
+    if b'"MachineGuid"="' not in (bottle / "system.reg").read_bytes(): die("system.reg has no MachineGuid")
+    size = sum(p.stat().st_size for p in app.rglob("*") if p.is_file())
+    print(f"RESULT: ok, store app, {size / 1e9:.2f} GB in {app}")
+
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("--probe", action="store_true"); a.add_argument("--replace", action="store_true")
+    a.add_argument("--probe", action="store_true"); a.add_argument("--store", action="store_true"); a.add_argument("--zip"); a.add_argument("--replace", action="store_true")
     a.add_argument("--crypt32"); a.add_argument("--kit"); a.add_argument("--out")
     a.add_argument("--import", dest="source", default=str(HOME / "Desktop/FruityStation-Import"))
     o = a.parse_args()
-    out = pathlib.Path(o.out or HOME / "Desktop" / ("FruityStation-PS5-Probe" if o.probe else "FruityStation-PS5"))
+    out = pathlib.Path(o.out or HOME / "Desktop" / ("FruityStation-PS5-Probe" if o.probe else "FruityStation-Store" if o.store else "FruityStation-PS5"))
     source = pathlib.Path(o.source); marker = out / ".fruitystation"
     if not (HERE / "shell" / TITLE / "eboot.bin").is_file(): die("app/shell is missing")
     if o.probe: crypt = None
     else:
-        fl = fl_folder(source)
+        fl = None if o.store else fl_folder(source)
         crypt = find_crypt32(o.crypt32)
         if not crypt: die("the signature fix from GitHub is not in Downloads (fruitystation-crypt32). FL Studio 2026 will not start without it.\n"
                           "      To build the small test package now, run this again with --probe.")
@@ -146,6 +189,10 @@ def main():
         for arch, sub in (("x86_64-windows", "system32"), ("i386-windows", "syswow64")):
             for target in (app / "win/wine/lib/wine" / arch, win / sub): (target / "crypt32.dll").write_bytes(crypt[arch])
     tool = prefix / "drive_c/FruityStation"; tool.mkdir(); shutil.copy(ROOT / "probe/fruitystation-probe.exe", tool)
+    if o.store:
+        finish_store(app, data, prefix, out)
+        if o.zip: pack(app, pathlib.Path(o.zip))
+        return
     profile = (HERE / "profiles" / ("probe.profile" if o.probe else "fl-studio.profile")).read_text()
     if not o.probe:
         dest = prefix / "drive_c/Program Files/Image-Line"

@@ -182,4 +182,32 @@ class Tests(unittest.TestCase):
     def test_menu(self):
         self.patched_test("app/fixed-profile.patch", ["fruity_menu.h", "fruity_menu_art.h", "fruity_radial_core.h", "fruity_radial_art.h"], "tests/menu_test.c")
 
+class Setup(unittest.TestCase):
+    def test_ships_the_real_address(self):
+        d = (ROOT / "setup/setup.exe").read_bytes()
+        self.assertIn("https://support.image-line.com/redirect/flstudio_win_installer".encode("utf-16le"), d)
+        self.assertNotIn("address.txt".encode("utf-16le"), d)   # the rehearsal's own switch
+    def test_every_page_has_its_pictures(self):
+        import re
+        for name, n in re.findall(r'L"(\w+)", (\d)', (ROOT / "setup/pages.h").read_text()):
+            self.assertTrue((ROOT / f"setup/pages/{name}.jpg").is_file()); self.assertTrue(n == "0" or (ROOT / f"setup/pages/{name}-on.jpg").is_file())
+
+class FirstStart(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("gcc"), "needs gcc")
+    def test_prepares_once_and_safely(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); body = (ROOT / "app/fixed-profile.patch").read_text().split("+++ b/native/fruity_prepare.h\n")[1].split("\ndiff --git")[0]
+            (t / "fruity_prepare.h").write_text("".join(l[1:] + "\n" for l in body.splitlines() if l.startswith("+")))
+            subprocess.run(["gcc", "-Wall", "-Werror", "-I", str(t), str(ROOT / "tests/prepare_test.c"), "-o", str(t / "p")], check=True)
+            own = t / "app/fruity"; (own / "bottle/drive_c").mkdir(parents=True); reg = b'WINE\n"MachineGuid"="fa987a6b-b623-4930-8517-82ce131087b5"\nend\n'; big = b"x" * 3000000
+            (own / "bottle/system.reg").write_bytes(reg); (own / "bottle/drive_c/a b.dll").write_bytes(big); (own / "setup.profile").write_text("setup"); (own / "profiles.lst").write_text("fl-studio.profile")
+            (own / "bottle.lst").write_text(f"D drive_c\nF {len(big)} drive_c/a b.dll\nF {len(reg)} system.reg\nEND 2 {len(big) + len(reg)}\n")
+            run = lambda *a: subprocess.run([str(t / "p"), *map(str, a)], capture_output=True, text=True); d = t / "data"
+            self.assertEqual(run(t / "app", d, 1000000).returncode, 9)                       # switched off in the middle
+            self.assertFalse((d / "profiles").exists() or (d / "prefixes/fl-studio").exists())
+            self.assertIn("result=1", run(t / "app", d).stdout); made = d / "prefixes/fl-studio"
+            now = (made / "system.reg").read_bytes(); self.assertEqual(len(now), len(reg)); self.assertNotEqual(now, reg); self.assertEqual((made / "drive_c/a b.dll").read_bytes(), big)
+            self.assertIn("result=0", run(t / "app", d).stdout)
+            (own / "bottle/drive_c/a b.dll").write_bytes(big[:-1]); self.assertIn("result=-3", run(t / "app", t / "data2").stdout)   # a damaged package
+
 if __name__ == "__main__": unittest.main()

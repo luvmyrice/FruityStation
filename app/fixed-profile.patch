@@ -133,21 +133,22 @@ index b639c63..24c1f55 100644
 +
  #endif
 diff --git a/native/wine64_main.c b/native/wine64_main.c
-index cbf29ef..89addb0 100644
+index cbf29ef..5d61cd4 100644
 --- a/native/wine64_main.c
 +++ b/native/wine64_main.c
-@@ -25,6 +25,10 @@
+@@ -25,6 +25,11 @@
   * launcher: started with no game it starts its one profile, and where the
   * title would go back to the launcher it closes, to the console's home.
   */
 +#include "fruity_session.h"
++#include "fruity_prepare.h"
 +#include "fruity_text.h"
 +#include "fruity_radial.h"
 +#include "fruity_menu.h"
  #include "ps5log/ps5log.h"
  #include "pw_diagnostics.h"
  #undef PS5LOG_LOG
-@@ -326,7 +330,9 @@ enum { PW_WINE64_MAX_FRAME = 1920 * 1200 * 4, PW_WINE64_TICK_US = 16000,
+@@ -326,7 +331,9 @@ enum { PW_WINE64_MAX_FRAME = 1920 * 1200 * 4, PW_WINE64_TICK_US = 16000,
         PW_WINE64_TICKS_PER_S = 60, PW_WINE64_CLOSE_WAIT_S = 5, PW_WINE64_LEAVE_WAIT_S = 5,
         /* Options+Create are also Start+Select, which games use together:
          * closing takes a hold no game asks for. */
@@ -158,7 +159,7 @@ index cbf29ef..89addb0 100644
  
  /* The modes in which the DualSense is also the game's controller: an Xbox
   * one (xinput) or a DualShock 4 (playstation). */
-@@ -752,6 +758,9 @@ static size_t sink_used;
+@@ -752,6 +759,9 @@ static size_t sink_used;
  static pthread_mutex_t sink_lock = PTHREAD_MUTEX_INITIALIZER;
  static volatile unsigned long sink_calls;
  
@@ -168,7 +169,7 @@ index cbf29ef..89addb0 100644
  static void wine_output_sink(const char *str, size_t len)
  {
      sink_calls++;
-@@ -760,6 +769,8 @@ static void wine_output_sink(const char *str, size_t len)
+@@ -760,6 +770,8 @@ static void wine_output_sink(const char *str, size_t len)
          if (str[i] == '\n' || sink_used == sizeof(sink_line) - 1) {
              sink_line[sink_used] = 0;
              PS5LOG_LOG("WINE %s", sink_line);
@@ -177,7 +178,7 @@ index cbf29ef..89addb0 100644
              sink_used = 0;
              if (str[i] == '\n') continue;
          }
-@@ -770,6 +781,36 @@ static void wine_output_sink(const char *str, size_t len)
+@@ -770,6 +782,36 @@ static void wine_output_sink(const char *str, size_t len)
  
  /* ---- frames and input -------------------------------------------------- */
  
@@ -214,13 +215,15 @@ index cbf29ef..89addb0 100644
  /* Wine presents on its own threads: keep a copy for the main thread. The
   * two frame buffers are mapped, not static: the title image must stay clear
   * of the low range PE32 executables occupy, and libc's heap is too small. */
-@@ -1550,6 +1591,26 @@ static int players_stop, players_stopped;
+@@ -1550,6 +1592,28 @@ static int players_stop, players_stopped;
  /* Wine ends the process with exit() when its last program ends. A generic
   * title returns to its catalog; a per-game title records the observation and
   * returns to Home. The callback does not carry Wine's exit status. */
 +/* Wine writes the registry (settings, the user's licence) every 30 seconds and the process ends
 + * before its last save: wait until the user's part has been written again. */
 +static char fruity_user_registry[PW_WINE_LIBRARY_PATH + PW_APP_ID_CAPACITY + 32];
++static char fruity_prefix[PW_WINE_LIBRARY_PATH + PW_APP_ID_CAPACITY + 32], fruity_profile[PW_WINE_LIBRARY_PATH + PW_APP_ID_CAPACITY + 32];
++static int fruity_follows;   /* the profile on disk is already the program that comes after this one */
 +static void fruity_wait_saved(void)
 +{
 +    const uint64_t began = now_ns();
@@ -241,7 +244,7 @@ index cbf29ef..89addb0 100644
  static void on_exit_report(void)
  {
      PS5LOG_LOG("PW_WINE64 exit sink_calls=%lu", sink_calls);
-@@ -1580,6 +1641,15 @@ static void on_exit_report(void)
+@@ -1580,6 +1644,27 @@ static void on_exit_report(void)
          }
          pw_title_session_close(&title_session);
      } else {
@@ -250,14 +253,123 @@ index cbf29ef..89addb0 100644
 +            const int again = asked && now_ns() - asked < FRUITY_RESTART_WINDOW_S * 1000000000ull;
 +
 +            __atomic_store_n(&fruity_exiting, 1, __ATOMIC_RELEASE);
-+            PS5LOG_LOG("PW_WINE64 program ended restart=%d", again);
-+            fruity_wait_saved();
++            /* The setup screen's next program, without going to the home screen between. Setup itself has nothing to save. */
++            const int next = fruity_prefix[0] ? fruity_next(fruity_prefix, fruity_profile) : 0;
++
++            PS5LOG_LOG("PW_WINE64 program ended restart=%d next=%d follows=%d", again, next, fruity_follows);
++            if (next != 2) fruity_wait_saved();
++            if (fruity_follows) fruity_ended(fruity_prefix);
++            if ((next || fruity_follows) && launch.app) {
++                static char program[PW_WINE_LAUNCH_PATH_MAX];
++                PwWineApp app = *launch.app;
++
++                if (fruity_program(fruity_profile, program, sizeof(program))) app.executable = program;
++                PS5LOG_LOG("PW_WINE64 next program=%s", app.executable);
++                restart_title(&app, launch.cycle + 1u, "next-program");
++            }
 +            if (again && launch.app) restart_title(launch.app, launch.cycle + 1u, "program-restart");
 +        }
          restart_title(NULL, launch.cycle + 1u, "wine-exit");
      }
      pw_diagnostics_close("wine64-exit");
-@@ -2132,7 +2202,7 @@ int main(int argc, char **argv)
+@@ -1660,6 +1745,88 @@ static int wait_for_game_drive(const PwTitlePublicationPlatform *platform, int s
+     return status;
+ }
+ 
++/* The first start: Synthia while the Windows folder is made (fruity_prepare.h). The picture is
++ * <app>/fruity/first-start.bgra, 1920x1080, with an empty bar in it. Wine is not loaded yet. */
++enum { FRUITY_BAR_X = 110, FRUITY_BAR_Y = 474, FRUITY_BAR_W = 640, FRUITY_BAR_H = 12 };
++static struct { PwVideoOutPs5 video; uint32_t *frame; uint64_t shown_ns; int open, picture; } fruity_first;
++static void fruity_first_present(void)
++{
++    const size_t bytes = (size_t)PW_LAUNCHER_RENDER_WIDTH * PW_LAUNCHER_RENDER_HEIGHT * 4u;
++    const PwPresentView view = { (uint8_t *)fruity_first.frame, PW_LAUNCHER_RENDER_WIDTH, PW_LAUNCHER_RENDER_HEIGHT,
++                                 PW_LAUNCHER_RENDER_WIDTH * 4u, (uint32_t)bytes };
++
++    if (fruity_first.open) (void)pw_videoout_ps5_present(&fruity_first.video, &view);
++    fruity_first.shown_ns = now_ns();
++}
++static void fruity_first_message(const char *heading, const char *detail)
++{
++    const size_t bytes = (size_t)PW_LAUNCHER_RENDER_WIDTH * PW_LAUNCHER_RENDER_HEIGHT * 4u;
++    const PwPresentTarget target = { (uint8_t *)fruity_first.frame, PW_LAUNCHER_RENDER_WIDTH, PW_LAUNCHER_RENDER_HEIGHT,
++                                     PW_LAUNCHER_RENDER_WIDTH * 4u, bytes };
++
++    if (fruity_first.frame && pw_launcher_render_message(heading, detail, &target) == PW_OK) fruity_first_present();
++}
++static void fruity_first_tick(FruityPrepare *p)
++{
++    if (now_ns() - fruity_first.shown_ns < 100000000ull) return;
++    pw_diagnostics_tick(now_ns());
++    if (!fruity_first.frame || !fruity_first.picture) { fruity_first.shown_ns = now_ns(); return; }
++    const uint32_t full = p->all ? (uint32_t)(p->done * FRUITY_BAR_W / p->all) : 0;
++    for (uint32_t y = 0; y < FRUITY_BAR_H; y++)
++        for (uint32_t x = 0; x < full && x < FRUITY_BAR_W; x++)
++            fruity_first.frame[(FRUITY_BAR_Y + y) * PW_LAUNCHER_RENDER_WIDTH + FRUITY_BAR_X + x] = 0xffaa32u;
++    fruity_first_present();
++}
++/* 0 when the library can be loaded. */
++static int fruity_first_start(void)
++{
++    static FruityPrepare p;
++    const size_t bytes = (size_t)PW_LAUNCHER_RENDER_WIDTH * PW_LAUNCHER_RENDER_HEIGHT * 4u;
++    char path[sizeof(sandbox_app0) + 40];
++    PwPadPs5Ops pad_ops;
++    static PwPadPs5 pad;
++    int result, f;
++
++    if (!single_program() || !fruity_needs_prepare(library_root)) return 0;
++    (void)mkdir(library_root, 0777);
++    diagnostics_opened = pw_diagnostics_open(library_root, PW_BUILD_ID, "first-start", 0) == 0;
++    (void)pw_title_sandbox_find(title_id, sandbox_probe, NULL, sandbox_app0, sizeof(sandbox_app0));
++    fruity_first.frame = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
++    if (fruity_first.frame == MAP_FAILED) fruity_first.frame = NULL;
++    fruity_first.open = fruity_first.frame && pw_videoout_ps5_open(&fruity_first.video) == PW_OK;
++    snprintf(path, sizeof(path), "%s/fruity/first-start.bgra", sandbox_app0);
++    if (fruity_first.frame && (f = open(path, O_RDONLY)) >= 0) {
++        size_t got = 0; ssize_t n;
++        while (got < bytes && (n = read(f, (char *)fruity_first.frame + got, bytes - got)) > 0) got += (size_t)n;
++        close(f); fruity_first.picture = got == bytes;
++    }
++    if (fruity_first.picture) fruity_first_present();
++    else fruity_first_message("Getting FruityStation ready", "Only the first time. This takes a minute or two");
++    PS5LOG_LOG("PW_WINE64 first start app=%s screen=%d picture=%d", sandbox_app0, fruity_first.open, fruity_first.picture);
++    const uint64_t began = now_ns();
++
++    p.tick = fruity_first_tick; p.buffer_size = 1u << 20;
++    p.buffer = mmap(NULL, p.buffer_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
++    result = p.buffer == MAP_FAILED ? FRUITY_FAILED : fruity_prepare(&p, sandbox_app0, library_root);
++    if (p.buffer != MAP_FAILED) munmap(p.buffer, p.buffer_size);
++    PS5LOG_LOG("PW_WINE64 first start result=%d files=%u bytes=%llu of %llu ms=%llu errno=%d path=%s", result, p.files,
++               (unsigned long long)p.done, (unsigned long long)p.all, (unsigned long long)((now_ns() - began) / 1000000u), p.error, p.path);
++    if (result < 0) {
++        fruity_first_message(result == FRUITY_FULL ? "The PS5 is full" : result == FRUITY_NO_PACKAGE ? "FruityStation is not complete" : "Something went wrong",
++                             result == FRUITY_FULL ? "FL Studio needs about 10 GB. Make room and open FruityStation again. Circle closes" :
++                             "Install FruityStation again. Circle closes this screen");
++        if (fruity_first.open && pw_pad_ps5_platform_ops(&pad_ops) == PW_OK &&
++            pw_pad_ps5_open(&pad, &pad_ops, pad_open_map, sizeof(pad_open_map) / sizeof(pad_open_map[0])) == PW_OK) {
++            while (!(pw_pad_ps5_read(&pad) == PW_OK && (pad.core.pressed_edges & PAD_CIRCLE))) { pw_diagnostics_tick(now_ns()); usleep(PW_WINE64_TICK_US); }
++            (void)pw_pad_ps5_close(&pad);
++        }
++    }
++    if (fruity_first.open) (void)pw_videoout_ps5_close(&fruity_first.video);
++    if (fruity_first.frame) munmap(fruity_first.frame, bytes);
++    if (result < 0) { leave_to_home("first-start-failed"); return -1; }
++    return 0;
++}
++
+ /* Complete the one-shot helper exchange before loading profiles or starting
+  * Wine. A failed or incomplete request closes this process to Home. */
+ static int open_library(void)
+@@ -1677,6 +1844,7 @@ static int open_library(void)
+                mount.helper_errno, mount.credential_errno, mount.data_after, mount.elevated_after, mount.waited_ms,
+                mount.settled_ms, status == 0 ? library_root : "unavailable");
+     if (status != 0) return -1;
++    if (!per_game_mode && fruity_first_start() != 0) return -1;
+     if (per_game_mode) {
+         /* Open the session report as soon as the private library is reachable,
+          * before publication admission, so a refused start leaves its reason
+@@ -2132,7 +2300,7 @@ int main(int argc, char **argv)
      static char radv_cache[PW_WINE_LIBRARY_PATH + 16];
      static char process_name[PW_WINE_LAUNCH_PATH_MAX];
      enum { WINE64_FIXED_ENV_COUNT = 7,
@@ -266,16 +378,16 @@ index cbf29ef..89addb0 100644
                                           PW_GAME_RUNTIME_ENV_MAX + PW_GAME_VERSION_ENV_MAX + PW_GAME_CPU_ENV_MAX +
                                           PW_GAME_CLOCK_ENV_MAX +
                                           PW_GAME_DEBUG_ENV_MAX + PW_GAME_ENVIRONMENT_MAX };
-@@ -2327,6 +2397,8 @@ int main(int argc, char **argv)
+@@ -2327,6 +2495,8 @@ int main(int argc, char **argv)
      /* The game's profile: its prefix, desktop, scaling and input. A bare
       * path= runs in the default prefix with nothing bound. */
      pw_game_input_init(&game_input);
 +    fruity_radial_init(&fruity_radial);
-+    if (single_program()) fruity_menu_show(&fruity_menu, 1);   /* the welcome screen */
++    if (single_program() && fruity_welcomes(launch.executable)) fruity_menu_show(&fruity_menu, 1);   /* the welcome screen */
      game = per_game_mode ? per_game_profile :
             (launch.app ? pw_wine_library_find(&library, launch.app->id) : NULL);
      if (game && strcmp(game->app.prefix, "default"))
-@@ -2500,6 +2572,14 @@ int main(int argc, char **argv)
+@@ -2500,6 +2670,14 @@ int main(int argc, char **argv)
              snprintf(desktop, sizeof(desktop), "%ux%u", (unsigned)game->display.width,
                       (unsigned)game->display.height);
              extra[config.extra_env_count++] = (PwWineStartEnv){ "WINE_PS5_DESKTOP", desktop };
@@ -290,12 +402,19 @@ index cbf29ef..89addb0 100644
          }
          /* OpenGL selects the native Zink provider; preserve other per-game
           * overrides such as DXVK when composing it. */
-@@ -2709,6 +2789,13 @@ int main(int argc, char **argv)
+@@ -2709,6 +2887,20 @@ int main(int argc, char **argv)
              PS5LOG_LOG("PW_WINE64 input map=%d other=%d", game_input.map.on, other_input.map.on);
          /* What Wine gives the game as NumberOfProcessors. */
          PS5LOG_LOG("PW_WINE64 cpus online=%ld", sysconf(_SC_NPROCESSORS_ONLN));
 +        if (!per_game_mode) {
 +            snprintf(fruity_user_registry, sizeof(fruity_user_registry), "%s/user.reg", prefix);
++            snprintf(fruity_profile, sizeof(fruity_profile), "%s/profiles/%s.profile", library_root, game->app.id);
++            snprintf(fruity_prefix, sizeof(fruity_prefix), "%s", prefix);
++            /* The installer runs now. Setup comes after it, also when the app is closed in the middle. */
++            if (single_program() && fruity_next(fruity_prefix, fruity_profile)) {
++                fruity_follows = 1;
++                PS5LOG_LOG("PW_WINE64 next program is ready");
++            }
 +            const char *step = "";
 +            int own = pw_wine_prefix_own(prefix, &step);
 +            PS5LOG_LOG("PW_WINE64 prefix owner=%d step=%s errno=%d uid=%d", own, own < 0 ? step : "-",
@@ -304,7 +423,7 @@ index cbf29ef..89addb0 100644
          {
              /* The temp folders the prefix names, which a prefix made on the
               * PC may lack on the console (src/pw_prefix_temp.h). */
-@@ -3118,6 +3205,19 @@ int main(int argc, char **argv)
+@@ -3118,6 +3310,19 @@ int main(int argc, char **argv)
          PwWineInput events[2 * PW_GAME_BUTTON_COUNT + 5];
          int presented = 0;
  
@@ -324,7 +443,7 @@ index cbf29ef..89addb0 100644
          /* The USB keyboard and mouse; one plugged in later is found by a
           * retry every few seconds. */
          if (post_input && hid.ops.load_module) {
-@@ -3145,6 +3245,7 @@ int main(int argc, char **argv)
+@@ -3145,6 +3350,7 @@ int main(int argc, char **argv)
              }
              for (size_t i = 0; i < poll.count; i++) {
                  if (dialog && poll.events[i].down) continue;
@@ -332,7 +451,7 @@ index cbf29ef..89addb0 100644
                  input = (PwWineInput){ poll.events[i].kind == PW_HID_EVENT_KEY ? PW_WINE_INPUT_KEY :
                                         PW_WINE_INPUT_MOUSE_BUTTON, poll.events[i].code, 0, 0,
                                         poll.events[i].down };
-@@ -3369,6 +3470,48 @@ int main(int argc, char **argv)
+@@ -3369,6 +3575,48 @@ int main(int argc, char **argv)
           * keyboard has the pad the map does not run, so what it keeps from
           * the game stays kept, and the controller is idle. */
          map_count = 0;
@@ -381,7 +500,7 @@ index cbf29ef..89addb0 100644
          if (pad_read && game_input.map.on && others_idle) {
              map_pad = *seen;
              map_pad.core.previous_buttons = map_pad.core.pressed_edges = map_pad.core.released_edges = 0;
-@@ -3493,6 +3636,10 @@ int main(int argc, char **argv)
+@@ -3493,6 +3741,10 @@ int main(int argc, char **argv)
                                            post_input, &dropped);
              refused += dropped;
          }
@@ -392,7 +511,7 @@ index cbf29ef..89addb0 100644
          /* A dialog box the game waits on (a message box) shows over its
           * frames (Wine patch 1057), also before the game has shown anything:
           * it is content, and the spinner must not hide it. */
-@@ -3588,10 +3735,42 @@ int main(int argc, char **argv)
+@@ -3588,10 +3840,42 @@ int main(int argc, char **argv)
              PwOskKey osk_keys[PW_OSK_KEYS_PER_TICK];
              size_t count;
  
@@ -437,7 +556,7 @@ index cbf29ef..89addb0 100644
                  int ended = pw_osk_ps5_poll(&osk_ps5, typed, sizeof(typed));
                  if (ended) pw_osk_finished(&osk, ended == 1 ? typed : NULL);
              }
-@@ -3650,10 +3829,16 @@ int main(int argc, char **argv)
+@@ -3650,10 +3934,16 @@ int main(int argc, char **argv)
          if (video_status == PW_OK && frame_shown) {
              PwPresentFrame spinner;
              const PwPresentFrame *next;
@@ -458,7 +577,7 @@ index cbf29ef..89addb0 100644
                      shown++;          /* present waits for the vblank */
                      presented = 1;
                      if (!pw_spinner_frame_blank(view.pixels, view.width, view.height, view.stride))
-@@ -3684,7 +3869,7 @@ int main(int argc, char **argv)
+@@ -3684,7 +3974,7 @@ int main(int argc, char **argv)
                         pad.touch_left ? "left" : "right");
          combo_ticks = pad_status == PW_OK && (pad.core.previous_buttons & PAD_CLOSE) == PAD_CLOSE ?
                        combo_ticks + 1 : 0;
@@ -467,7 +586,7 @@ index cbf29ef..89addb0 100644
              (combo_ticks >= PW_WINE64_CLOSE_HOLD_S * PW_WINE64_TICKS_PER_S ||
               (PW_WINE64_SECONDS && now - started >= (uint64_t)PW_WINE64_SECONDS * 1000000000u))) {
              static const PwWineInput alt_f4[] = {
-@@ -3697,9 +3882,10 @@ int main(int argc, char **argv)
+@@ -3697,9 +3987,10 @@ int main(int argc, char **argv)
                  if (players.slot[i].opened) (void)pw_pad_ps5_vibrate(&players.slot[i], 0, 0);
              for (size_t i = 0; post_input && i < sizeof(alt_f4) / sizeof(alt_f4[0]); i++)
                  (void)post_input(&alt_f4[i]);
@@ -509,16 +628,17 @@ index a6b5dcb..7c72eee 100755
  publication_provider_sha256=$(python3 - "$root" <<'PY'
 diff --git a/native/fruity_session.h b/native/fruity_session.h
 new file mode 100644
-index 0000000..b513dbc
+index 0000000..94946be
 --- /dev/null
 +++ b/native/fruity_session.h
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,91 @@
 +#ifndef FRUITY_SESSION_H
 +#define FRUITY_SESSION_H
 +
 +/* What a single-program title needs around FL Studio's session. No PS5 calls: tested on a PC. */
 +
 +#include <stdint.h>
++#include <stdio.h>
 +#include <string.h>
 +
 +/* FL Studio restarts itself by starting a small program with /restartfl and closing. A title is one
@@ -545,6 +665,232 @@ index 0000000..b513dbc
 +    if (!t->look_ms || ms < t->look_ms) return 0;
 +    t->look_ms = 0;
 +    return text && !(t->typed_ms && ms - t->typed_ms < FRUITY_TYPED_MS);   /* still a text box after the click */
++}
++
++/* One program at a time: the setup screen leaves C:\FruityStation\next.profile, and then.profile for the one
++ * after it. Each becomes the title's profile in turn.
++ * Returns 0 when there is no next program, 1 when there is, and 2 when it says nothing needs saving first. */
++static inline int fruity_next(const char *prefix, const char *profile)
++{
++    char next[1024], then[1024], first[8] = "";
++    FILE *f;
++
++    if ((unsigned)snprintf(next, sizeof(next), "%s/drive_c/FruityStation/next.profile", prefix) >= sizeof(next) ||
++        (unsigned)snprintf(then, sizeof(then), "%s/drive_c/FruityStation/then.profile", prefix) >= sizeof(then)) return 0;
++    if (!(f = fopen(next, "rb"))) return 0;
++    if (!fgets(first, sizeof(first), f)) first[0] = '\0';
++    fclose(f);
++    if (!first[0] || rename(next, profile) != 0) return 0;
++    (void)rename(then, next);
++    return strncmp(first, "; now", 5) ? 1 : 2;
++}
++
++/* The program before setup ended by itself, not because the app was closed: setup looks for this file. */
++static inline void fruity_ended(const char *prefix)
++{
++    char path[1024];
++    FILE *f;
++
++    if ((unsigned)snprintf(path, sizeof(path), "%s/drive_c/FruityStation/ended", prefix) < sizeof(path) && (f = fopen(path, "wb"))) fclose(f);
++}
++
++/* The program a profile names. A restart carries the program's name in its arguments, which win over the profile,
++ * so the next program's own name has to go with it. 0 when there is none. */
++static inline int fruity_program(const char *profile, char *out, size_t size)
++{
++    static const char key[] = "executable = ";
++    char line[1024];
++    int found = 0;
++    FILE *f = fopen(profile, "rb");
++
++    if (!f) return 0;
++    while (!found && fgets(line, sizeof(line), f)) {
++        size_t n = strcspn(line, "\r\n");
++
++        line[n] = '\0';
++        if (strncmp(line, key, sizeof(key) - 1) || n < sizeof(key) || n - (sizeof(key) - 1) >= size) continue;
++        memcpy(out, line + sizeof(key) - 1, n - (sizeof(key) - 1) + 1);
++        found = 1;
++    }
++    fclose(f);
++    return found;
++}
++
++/* The setup screen and the installer open without the welcome screen in front of them. */
++static inline int fruity_welcomes(const char *program)
++{
++    return strcmp(program, "C:\\FruityStation\\setup.exe") != 0 && strncmp(program, "C:\\Setup\\", 9) != 0;
++}
++
++#endif
+diff --git a/native/fruity_prepare.h b/native/fruity_prepare.h
+new file mode 100644
+index 0000000..955856b
+--- /dev/null
++++ b/native/fruity_prepare.h
+@@ -0,0 +1,165 @@
++#ifndef FRUITY_PREPARE_H
++#define FRUITY_PREPARE_H
++
++/* The first start on a console that has only the app: makes the Windows folder and the profile that opens the
++ * setup screen, from the app's own files. Never touches a Windows folder that is already there. No PS5 calls:
++ * tested on a PC (tests/prepare_test.c).
++ *
++ *   <app>/fruity/bottle.lst   "D path" and "F size path" lines, folders before what is in them, "END files bytes" last
++ *   <app>/fruity/bottle/...   the files
++ *   <app>/fruity/setup.profile, <app>/fruity/profiles.lst
++ */
++#include <errno.h>
++#include <fcntl.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++enum { FRUITY_READY = 0, FRUITY_MADE = 1, FRUITY_NO_PACKAGE = -1, FRUITY_FULL = -2, FRUITY_FAILED = -3 };
++typedef struct FruityPrepare {
++    uint64_t done, all;
++    unsigned files;
++    int error;             /* errno of what failed, and its path */
++    char path[1024];
++    void (*tick)(struct FruityPrepare *);   /* now and then, for the screen */
++    void *buffer; size_t buffer_size;
++} FruityPrepare;
++
++static inline int fp_exists(const char *path) { struct stat st; return stat(path, &st) == 0; }
++static inline int fp_fail(FruityPrepare *p, const char *path, int error)
++{
++    p->error = error; snprintf(p->path, sizeof(p->path), "%s", path);
++    return error == ENOSPC || error == EDQUOT ? FRUITY_FULL : FRUITY_FAILED;
++}
++static inline int fp_folder(FruityPrepare *p, const char *path)
++{
++    struct stat st;
++    if (mkdir(path, 0777) == 0 || (errno == EEXIST && stat(path, &st) == 0 && S_ISDIR(st.st_mode))) return 0;
++    return fp_fail(p, path, errno);
++}
++static inline int fp_copy(FruityPrepare *p, const char *from, const char *to, uint64_t size)
++{
++    int in = open(from, O_RDONLY), out, result = 0; uint64_t copied = 0; ssize_t n;
++
++    if (in < 0) return fp_fail(p, from, errno);
++    out = open(to, O_WRONLY | O_CREAT | O_TRUNC, 0666);
++    if (out < 0) { result = fp_fail(p, to, errno); close(in); return result; }
++    while ((n = read(in, p->buffer, p->buffer_size)) != 0) {
++        ssize_t at = 0;
++
++        if (n < 0) { if (errno == EINTR) continue; result = fp_fail(p, from, errno); break; }
++        while (at < n) {
++            ssize_t w = write(out, (char *)p->buffer + at, (size_t)(n - at));
++            if (w < 0 && errno == EINTR) continue;
++            if (w <= 0) { result = fp_fail(p, to, w ? errno : ENOSPC); break; }
++            at += w;
++        }
++        if (result) break;
++        copied += (uint64_t)n; p->done += (uint64_t)n;
++        if (p->tick) p->tick(p);
++    }
++    close(in);
++    if (close(out) != 0 && !result) result = fp_fail(p, to, errno);
++    if (!result && copied != size) result = fp_fail(p, from, EIO);   /* the package is damaged */
++    return result;
++}
++/* Every Windows PC has its own MachineGuid; the package has one fixed one. Changed in place: same length. */
++static inline int fp_machine_id(FruityPrepare *p, const char *registry)
++{
++    static const char key[] = "\n\"MachineGuid\"=\"";
++    static const char hex[] = "0123456789abcdef";
++    uint8_t random[16]; char id[37], *text, *at; struct stat st; int f, i, n = 0, result = 0; size_t got = 0;
++
++    f = open("/dev/urandom", O_RDONLY);
++    if (f < 0) return fp_fail(p, "/dev/urandom", errno);
++    if (read(f, random, sizeof(random)) != (ssize_t)sizeof(random)) { close(f); return fp_fail(p, "/dev/urandom", EIO); }
++    close(f);
++    random[6] = (uint8_t)((random[6] & 15) | 0x40); random[8] = (uint8_t)((random[8] & 63) | 0x80);
++    for (i = 0; i < 16; i++) { if (i == 4 || i == 6 || i == 8 || i == 10) id[n++] = '-'; id[n++] = hex[random[i] >> 4]; id[n++] = hex[random[i] & 15]; }
++    f = open(registry, O_RDWR);
++    if (f < 0) return fp_fail(p, registry, errno);
++    if (fstat(f, &st) != 0 || !(text = malloc((size_t)st.st_size + 1))) { close(f); return fp_fail(p, registry, ENOMEM); }
++    while (got < (size_t)st.st_size) { ssize_t r = read(f, text + got, (size_t)st.st_size - got); if (r <= 0) break; got += (size_t)r; }
++    text[got] = '\0'; at = strstr(text, key);
++    if (got != (size_t)st.st_size || !at || strlen(at) < sizeof(key) - 1 + 37 || at[sizeof(key) - 1 + 36] != '"') result = fp_fail(p, registry, EINVAL);
++    else if (pwrite(f, id, 36, (off_t)(at - text) + (off_t)sizeof(key) - 1) != 36) result = fp_fail(p, registry, errno);
++    free(text);
++    if (close(f) != 0 && !result) result = fp_fail(p, registry, errno);
++    return result;
++}
++static inline int fp_small(FruityPrepare *p, const char *from, const char *to)
++{
++    struct stat st; char part[1100]; int result; uint64_t done = p->done;
++
++    if (stat(from, &st) != 0) return fp_fail(p, from, errno);
++    snprintf(part, sizeof(part), "%s.part", to);
++    result = fp_copy(p, from, part, (uint64_t)st.st_size); p->done = done;
++    if (!result && rename(part, to) != 0) result = fp_fail(p, to, errno);
++    return result;
++}
++static inline int fp_bottle(FruityPrepare *p, const char *app, const char *work)
++{
++    char line[1200], from[2048], to[2048]; int result = 0, ended = 0; unsigned files = 0; unsigned long long size;
++    FILE *list;
++
++    snprintf(from, sizeof(from), "%s/fruity/bottle.lst", app);
++    if (!(list = fopen(from, "rb"))) return FRUITY_NO_PACKAGE;
++    /* the last line first: how much there is */
++    while (fgets(line, sizeof(line), list)) if (sscanf(line, "END %u %llu", &files, &size) == 2) { p->all = size; ended = 1; }
++    if (!ended) { fclose(list); return fp_fail(p, from, EINVAL); }
++    rewind(list); result = fp_folder(p, work);
++    while (!result && fgets(line, sizeof(line), list)) {
++        char *name; int at = 0;
++
++        line[strcspn(line, "\r\n")] = '\0';
++        if (!strncmp(line, "END ", 4)) break;
++        if (line[0] == 'D' && line[1] == ' ') name = line + 2;
++        else if (sscanf(line, "F %llu %n", &size, &at) == 1 && at) name = line + at;
++        else { result = fp_fail(p, line, EINVAL); break; }
++        if (!name[0] || name[0] == '/' || strstr(name, "..")) { result = fp_fail(p, name, EINVAL); break; }
++        snprintf(from, sizeof(from), "%s/fruity/bottle/%s", app, name); snprintf(to, sizeof(to), "%s/%s", work, name);
++        result = line[0] == 'D' ? fp_folder(p, to) : fp_copy(p, from, to, size);
++        if (line[0] == 'F' && !result) p->files++;
++    }
++    fclose(list);
++    if (!result && (p->files != files || p->done != p->all)) result = fp_fail(p, "bottle.lst", EINVAL);
++    if (!result) { snprintf(to, sizeof(to), "%s/system.reg", work); result = fp_machine_id(p, to); }
++    return result;
++}
++/* 1 when this start has to make something. */
++static inline int fruity_needs_prepare(const char *root)
++{
++    char path[1100];
++
++    snprintf(path, sizeof(path), "%s/profiles/fl-studio.profile", root);
++    if (!fp_exists(path)) return 1;
++    snprintf(path, sizeof(path), "%s/profiles/profiles.lst", root);
++    return !fp_exists(path);
++}
++/* The Windows folder is made under another name and renamed when it is complete, and the profile comes last:
++ * switching the console off in the middle only means starting over. */
++static inline int fruity_prepare(FruityPrepare *p, const char *app, const char *root)
++{
++    char prefix[1100], work[1100], from[1100], to[1100]; int result;
++
++    if (!fruity_needs_prepare(root)) return FRUITY_READY;
++    snprintf(from, sizeof(from), "%s/fruity/setup.profile", app);
++    if (!fp_exists(from)) return FRUITY_NO_PACKAGE;
++    snprintf(to, sizeof(to), "%s/prefixes", root); snprintf(prefix, sizeof(prefix), "%s/prefixes/fl-studio", root); snprintf(work, sizeof(work), "%s/prefixes/fl-studio.new", root);
++    if ((result = fp_folder(p, root)) || (result = fp_folder(p, to))) return result;
++    if (!fp_exists(prefix)) {
++        if ((result = fp_bottle(p, app, work))) return result;
++        if (rename(work, prefix) != 0) return fp_fail(p, prefix, errno);
++    }
++    snprintf(to, sizeof(to), "%s/profiles", root); if ((result = fp_folder(p, to))) return result;
++    snprintf(from, sizeof(from), "%s/fruity/profiles.lst", app); snprintf(to, sizeof(to), "%s/profiles/profiles.lst", root);
++    if ((result = fp_small(p, from, to))) return result;
++    snprintf(to, sizeof(to), "%s/profiles/fl-studio.profile", root);
++    if (!fp_exists(to)) { snprintf(from, sizeof(from), "%s/fruity/setup.profile", app); if ((result = fp_small(p, from, to))) return result; }
++    return FRUITY_MADE;
 +}
 +
 +#endif
@@ -969,7 +1315,7 @@ index 0000000..df6c6f1
 +static const Font big = { 35, {0,315,700,1295,1995,2695,3745,4445,4830,5285,5740,6335,7070,7455,7980,8365,8820,9520,10010,10675,11375,12075,12740,13440,14070,14770,15470,15855,16240,16975,17710,18445,19040,20055,20825,21525,22295,23065,23730,24360,25165,25970,26320,26950,27685,28315,29260,30065,30870,31570,32375,33075,33775,34475,35245,36015,37065,37835,38605,39305,39760,40215,40670,41230,41755,42175,42805,43470,44100,44765,45395,45850,46515,47180,47530,47880,48510,48860,49805,50470,51135,51800,52465,52920,53515,53935,54600,55230,56105,56735,57365,57995,58520,58940,59465,60200}, {7,9,14,17,18,27,18,9,10,10,15,18,9,13,9,10,18,11,17,17,18,17,17,16,17,17,9,9,18,18,18,15,27,20,18,20,20,16,16,20,20,7,16,19,15,25,20,21,17,21,18,18,18,20,20,28,19,19,18,10,10,10,13,13,9,16,17,16,17,16,10,17,17,7,7,15,7,24,17,16,17,17,11,15,10,17,16,23,15,16,15,12,10,12,18}, {9,11,17,20,20,30,20,11,13,13,17,21,11,15,11,13,20,14,19,20,20,19,20,18,20,20,11,11,21,21,21,17,29,22,20,22,22,19,18,23,23,10,18,21,18,27,23,23,20,23,20,20,20,22,22,30,22,22,20,13,13,13,16,15,12,18,19,18,19,18,13,19,19,10,10,18,10,27,19,19,19,19,13,17,12,19,18,25,18,18,18,15,12,15,21}, big_px };
 diff --git a/native/fruity_menu.h b/native/fruity_menu.h
 new file mode 100644
-index 0000000..3809776
+index 0000000..ec5245a
 --- /dev/null
 +++ b/native/fruity_menu.h
 @@ -0,0 +1,174 @@
@@ -984,7 +1330,7 @@ index 0000000..3809776
 +#include "fruity_radial_core.h"
 +#include "fruity_menu_art.h"
 +
-+#define FRUITY_VERSION "0.6.5 beta"
++#define FRUITY_VERSION "0.7.0 beta"
 +enum { MENU_W = 1240, MENU_H = 740, MENU_SIDE = 400, MENU_ROW = 66, MENU_TOP = 248,
 +       FRUITY_UP = 0x10, FRUITY_DOWN = 0x40, FRUITY_CIRCLE = 0x2000, FRUITY_CROSS = 0x4000, FRUITY_TOUCHPAD = 0x100000,
 +       FRUITY_LEAVE_MS = 3000 };

@@ -13,8 +13,11 @@ first=36e83666e04296b86cf1bb097050a27232a037459395e9c690470a37eab82664
 curl -sf -m 15 "$root$app/" > /dev/null || { echo "STOP: could not open $app on $ip. Is FTP running on the PS5?"; exit 1; }
 sum() { shasum -a 256 2>/dev/null | cut -d' ' -f1; }
 send() {   # file on the Mac, path on the PS5
-  local want; want=$(sum < "$1")
-  if ! curl -sf -m 120 -T "$1" -Q "-SITE CHMOD 755 $2" "$root$2"; then
+  local want mode=755; want=$(sum < "$1"); case $2 in *.profile) mode=666 ;; esac
+  # The app made the profile itself after a setup, and the FTP server may not write over it: delete it first,
+  # once a copy next to it has arrived.
+  if ! curl -sf -m 120 -T "$1" -Q "-SITE CHMOD $mode $2" "$root$2" &&
+     ! { [ $mode = 666 ] && curl -sf -m 60 -T "$1" -Q "-DELE $2" "$root$2.new" && curl -sf -m 60 -T "$1" -Q "-SITE CHMOD 666 $2" -Q "-DELE $2.new" "$root$2"; }; then
     echo "STOP: $(basename "$2") was not sent. Close FruityStation on the PS5 (Options, Close Game), then run this again."; exit 1; fi
   # Some PS5 FTP servers unpack program files while sending them back; SELF switches that off.
   if [ "$(curl -sf -m 60 "$root$2" | sum)" = "$want" ] || [ "$(curl -sf -m 60 -Q SELF "$root$2" | sum)" = "$want" ]; then echo "sent and checked: $(basename "$2")"

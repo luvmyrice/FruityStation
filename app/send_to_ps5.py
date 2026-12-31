@@ -21,6 +21,15 @@ def there(f, path):
 def exists(f, path):
     try: f.size(path); return True
     except ftplib.error_perm: return False
+def replace(f, path, data):
+    """Writes a small file. One that the app made on the PS5 can refuse to be overwritten: then it is deleted and written again,
+    after a copy next to it has arrived."""
+    try: f.storbinary(f"STOR {path}", io.BytesIO(data))
+    except ftplib.error_perm:
+        f.storbinary(f"STOR {path}.new", io.BytesIO(data)); f.delete(path)
+        f.storbinary(f"STOR {path}", io.BytesIO(data)); f.delete(path + ".new")
+    try: f.voidcmd(f"SITE CHMOD 666 {path}")
+    except ftplib.error_perm: pass
 
 def transfer(f, ip, port, work, folders, mark):
     """Makes the folders and copies the files, four at a time. Closes f."""

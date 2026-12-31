@@ -12,7 +12,7 @@ echo "You need: a jailbroken PS5 with an FTP payload running, the official FL St
 python3 -c 1 2> /dev/null || die "Python 3 is missing. Run: xcode-select --install    and start this again."
 if [ "$(uname -m)" = arm64 ] && ! arch -x86_64 /usr/bin/true 2> /dev/null; then die "Rosetta is missing. Run: softwareupdate --install-rosetta    and start this again."; fi
 free=$(df -g "$HOME" 2> /dev/null | awk 'NR==2 {print $4}'); [ -z "$free" ] || [ "$free" -ge 12 ] || die "only $free GB free on this Mac. Make room for about 15 GB."
-[ -f "$here/app/runtime/crypt32/SHA256SUMS" ] || ls -d "$HOME"/Downloads/fruitystation-crypt32* > /dev/null 2>&1 || die "this copy has no crypt32 module. Use the zip from the Releases page, not the source code download."
+[ -f "$here/app/runtime/crypt32/SHA256SUMS" ] || ls -d "$HOME"/Downloads/fruitystation-crypt32* > /dev/null 2>&1 || die "since 0.7.0 no Mac is needed: get FAKE20260.zip from the Releases page (see the README). This old way needs the crypt32 module from the 0.6.5 release."
 fl="$HOME/FruityStation-Official/windows/drive_c/Program Files/Image-Line"
 if [ -n "$(find "$fl" -maxdepth 2 -name FL64.exe 2> /dev/null | head -1)" ]; then say "1/4 FL Studio is already installed on this Mac for FruityStation"
 else
