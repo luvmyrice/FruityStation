@@ -68,6 +68,10 @@ class Tests(unittest.TestCase):
         self.patched_test("app/fixed-profile.patch", ["fruity_radial.h", "fruity_radial_core.h", "fruity_radial_art.h"], "tests/wheels_test.c")
 
     @unittest.skipUnless(shutil.which("gcc"), "needs gcc")
+    def test_keyboard_text(self):
+        self.patched_test("app/fixed-profile.patch", ["fruity_text.h"], "tests/text_test.c")
+
+    @unittest.skipUnless(shutil.which("gcc"), "needs gcc")
     def test_see_through_windows(self):
         self.patched_test("runtime/win32u-see-through-windows.patch", ["ps5_compose.h"], "tests/compose_test.c")
 

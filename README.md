@@ -1,4 +1,4 @@
-# FruityStation 0.6.3 beta
+# FruityStation 0.6.5 beta
 
 Runs the official Windows version of FL Studio 2026 on a jailbroken PS5. You bring your own official copy.
 **Official FL Studio only. Cracked copies are not supported in any way.**
@@ -6,9 +6,9 @@ Unofficial project, not affiliated with Sony or Image-Line. Contains no FL Studi
 
 ## Install
 You need a PS5 that is already jailbroken with ShadowMountPlus and an FTP payload, the **Windows** FL Studio installer downloaded from
-[image-line.com](https://www.image-line.com/fl-studio/download) (the same file is the free trial and the full version), and a Mac with about 15 GB free. Download `FruityStation-0.6.3-beta.zip` from Releases, not the source code.
+[image-line.com](https://www.image-line.com/fl-studio/download) (the same file is the free trial and the full version), and a Mac with about 15 GB free. Download `FruityStation-0.6.5-beta.zip` from Releases, not the source code.
 
-    cd ~/Downloads; [ -d FruityStation-0.6.3-beta ] || unzip -q FruityStation-0.6.3-beta.zip; bash FruityStation-0.6.3-beta/install.sh
+    cd ~/Downloads; [ -d FruityStation-0.6.5-beta ] || unzip -q FruityStation-0.6.5-beta.zip; bash FruityStation-0.6.5-beta/install.sh
 
 It installs FL Studio in its own Wine folder on the Mac, builds the PS5 app and copies it to the PS5. If it stops, run it again: it goes on
 where it was. It never overwrites a FruityStation that is already on the PS5. For an update, close FruityStation on the PS5 and run
@@ -44,10 +44,9 @@ Confirmed on one PS5 (Digital Edition, firmware 14.23), by its owner's tests, re
 - The three wheels, the touchpad menu, see-through windows without black boxes, closing with a question about unsaved work.
 - Clean audio at a 512 sample buffer (11 ms at 48 kHz). It crackles below that.
 - `install.sh` from start to finish: about 25 minutes.
-- The PS5's keyboard opens by itself when you click a text box.
+- The PS5's keyboard opens by itself when you click a text box, shows the name that is there, and replaces or erases it.
 
-Known problem: the PS5's keyboard only adds text. It starts empty when something already has a name (tracks, clips), and it can't erase
-that name. A USB keyboard may get around this, but that is untested.
+Boxes for passwords and signing in always start empty.
 
 Not confirmed yet: the welcome screen, FL Studio's own Restart button, other consoles, USB mouse and keyboard, recording,
 third-party plugins, long sessions. Not working: MIDI keyboards, and "Unlock with file" went back to trial after a restart.

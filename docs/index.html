@@ -34,7 +34,7 @@ p{margin:0;max-width:62ch}a{color:inherit}img,video{display:block;width:100%;hei
 <div class="hero"><div>
 <h1>FL Studio 2026, running on a PS5</h1>
 <p>This is the official Windows version, on the console itself. It isn't streamed, and it isn't a remake. Bring your own official copy, start with the free trial or sign in with your license, and make a beat with the controller.</p>
-<div class="act"><a class="btn" id="get" href="https://github.com/luvmyrice/FruityStation/releases/tag/v0.6.3-beta">Get the beta</a><a class="btn alt" href="#works">See it work</a></div>
+<div class="act"><a class="btn" id="get" href="https://github.com/luvmyrice/FruityStation/releases/tag/v0.6.5-beta">Get the beta</a><a class="btn alt" href="#works">See it work</a></div>
 <small>Free homebrew for jailbroken PS5 consoles. Confirmed on one so far: a Digital Edition on firmware 14.23.</small>
 </div>
 <figure class="tv"><video src="media/wheel.mp4" poster="media/wheel.jpg" autoplay muted loop playsinline controls aria-label="The Windows wheel opens over FL Studio and the mixer appears"></video><figcaption>Recorded on the PS5: hold L1, aim, let go, and the mixer opens while the loop keeps playing.</figcaption></figure>
@@ -73,9 +73,9 @@ dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 20px}dt,
 <section class="band" id="status"><div class="in">
 <h2>What to expect from the beta</h2>
 <div class="st">
-<div><h3>Confirmed on a PS5</h3><ul><li>FL Studio 26.2.3 opens, plays and exports</li><li>Trial mode, and unlocking by signing in to Image-Line</li><li>Projects save, reopen and stay unlocked</li><li>Clean sound at a 512 sample buffer, about 11 ms at 48 kHz</li><li>The three wheels and the touchpad menu</li><li>The PS5 keyboard opens when you click a text box</li><li>Up to 60 frames per second, with see-through windows drawn properly</li></ul></div>
+<div><h3>Confirmed on a PS5</h3><ul><li>FL Studio 26.2.3 opens, plays and exports</li><li>Trial mode, and unlocking by signing in to Image-Line</li><li>Projects save, reopen and stay unlocked</li><li>Clean sound at a 512 sample buffer, about 11 ms at 48 kHz</li><li>The three wheels and the touchpad menu</li><li>The PS5 keyboard opens when you click a text box, and can edit or erase the name in it</li><li>Up to 60 frames per second, with see-through windows drawn properly</li></ul></div>
 <div><h3>New, not confirmed yet</h3><ul><li>The welcome screen at every start</li><li>FL Studio's own Restart button</li><li>The one-command installer on someone else's Mac and PS5</li><li>Other PS5 models and firmware versions</li></ul></div>
-<div><h3>Not there yet</h3><ul><li>The PS5 keyboard can't erase or show a name that's already there, so renaming adds to it</li><li>Buffers under 512 crackle</li><li>MIDI keyboards don't work</li><li>Microphone and audio interface recording is untested</li><li>Third-party VST plugins are untested</li><li>Unlocking with a license file went back to trial. Sign in instead</li></ul></div>
+<div><h3>Not there yet</h3><ul><li>Buffers under 512 crackle</li><li>MIDI keyboards don't work</li><li>Microphone and audio interface recording is untested</li><li>Third-party VST plugins are untested</li><li>Unlocking with a license file went back to trial. Sign in instead</li></ul></div>
 </div></div></section>
 
 <style>
@@ -90,8 +90,8 @@ ol.steps{margin:0;padding:0!important;list-style:none;counter-reset:s}ol.steps l
 <ul><li>A PS5 that is already jailbroken, with ShadowMountPlus and an FTP payload running. This page doesn't cover jailbreaking.</li><li>The official <b>Windows</b> installer from <a href="https://www.image-line.com/fl-studio/download">image-line.com</a>. The same file is the free trial and the full version.</li><li>A Mac with about 15 GB free. Windows and Linux installers don't exist yet.</li><li>The PS5 and Mac on the same network. Keep Sony's update servers blocked.</li></ul>
 <p style="margin-top:20px">FruityStation contains no FL Studio files. The installer uses the copy you downloaded, and the finished app is only for your own console. Please don't share it.</p></div>
 <ol class="steps">
-<li><h3>Download FruityStation</h3><p id="notyet"><a href="https://github.com/luvmyrice/FruityStation/releases/tag/v0.6.3-beta">Get the zip from the Releases page</a>, not the source code download.</p></li>
-<li><h3>Run the installer</h3><p>Open Terminal and paste this. It asks for your FL Studio installer and your PS5's address, then does the rest. It took about 25 minutes on our setup.</p><div class="code"><pre id="cmd">cd ~/Downloads; [ -d FruityStation-0.6.3-beta ] || unzip -q FruityStation-0.6.3-beta.zip; bash FruityStation-0.6.3-beta/install.sh</pre><button type="button" data-copy="cmd">Copy</button></div></li>
+<li><h3>Download FruityStation</h3><p id="notyet"><a href="https://github.com/luvmyrice/FruityStation/releases/tag/v0.6.5-beta">Get the zip from the Releases page</a>, not the source code download.</p></li>
+<li><h3>Run the installer</h3><p>Open Terminal and paste this. It asks for your FL Studio installer and your PS5's address, then does the rest. It took about 25 minutes on our setup.</p><div class="code"><pre id="cmd">cd ~/Downloads; [ -d FruityStation-0.6.5-beta ] || unzip -q FruityStation-0.6.5-beta.zip; bash FruityStation-0.6.5-beta/install.sh</pre><button type="button" data-copy="cmd">Copy</button></div></li>
 <li class="sign"><h3>Have a license? Sign in on the PS5</h3><p>This is how FL Studio gets your license. There are no files to copy.</p>
 <ul><li>In FL Studio, go to Help &gt; Unlock FL Studio and choose <b>Unlock with account</b>.</li><li>Type your Image-Line email and password. The PS5 keyboard opens when you click the box. If it doesn't, press the touchpad with two fingers.</li><li>Enter the code Image-Line emails you.</li><li>Choose not to restart yet. Press the touchpad, pick Close FL Studio, then open FruityStation again.</li></ul>
 <p>Your sign-in goes to Image-Line through FL Studio's own window. FruityStation doesn't ask for it.</p></li>

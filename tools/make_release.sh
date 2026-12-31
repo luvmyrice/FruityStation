@@ -29,7 +29,7 @@ tar -C "$work/$name" -cf - . | tar -C "$clone" -xf -
 mkdir -p "$work/$name/app/runtime/crypt32"; cp -R "$fix/x86_64-windows" "$fix/i386-windows" "$fix/SHA256SUMS" "$work/$name/app/runtime/crypt32/"
 [ ! -f "$fix/COPYING.LIB" ] || cp "$fix/COPYING.LIB" "$work/$name/app/runtime/crypt32/"
 out="$HOME/Desktop/$name.zip"; rm -f "$out"; (cd "$work" && zip -qr "$out" "$name"); sum=$(shasum -a 256 "$out" | cut -d' ' -f1)
-{ echo "First public beta. It runs your own Windows FL Studio 2026 on a jailbroken PS5."; echo
+{ echo "Public beta. It runs your own Windows FL Studio 2026 on a jailbroken PS5."; echo
   echo "**Download \`$name.zip\` below**, not the source code. Then on a Mac:"; echo; echo '```'
   echo "cd ~/Downloads; [ -d $name ] || unzip -q $name.zip; bash $name/install.sh"; echo '```'; echo
   echo "**No license yet?** The free trial works: all features, but it can't reopen a saved project."; echo

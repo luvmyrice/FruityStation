@@ -2,7 +2,9 @@
 """Test: does Image-Line's own FL Studio installer run on the PS5? It uses a separate, empty Windows folder there
 (/data/fruitystation/prefixes/setup-test), so the FL Studio you use is not touched. Close FruityStation before each step.
 
-usage: python3 tools/installer_test.py start <PS5 address> "<FL Studio Windows installer.exe>"   next start of the app runs the installer
+usage: python3 tools/installer_test.py all   <PS5 address> "<FL Studio Windows installer.exe>"   the whole test, step by step; ends with your normal FL Studio back
+or one step at a time:
+       python3 tools/installer_test.py start <PS5 address> "<FL Studio Windows installer.exe>"   next start of the app runs the installer
        python3 tools/installer_test.py run   <PS5 address>                                       next start runs the FL Studio it installed
        python3 tools/installer_test.py back  <PS5 address>                                       next start is your normal FL Studio again
 Add an FTP port after the address if it is not 2121."""
@@ -36,24 +38,48 @@ def profile(f, exe, arch):
     f.storbinary(f"STOR {PROFILE}", io.BytesIO(("\n".join(out) + "\n").encode()))
     if "prefix = setup-test" not in read(f, PROFILE): die("the settings were not changed on the PS5. Close FruityStation and try again.")
 
-def main():
-    a = sys.argv[1:]
-    if len(a) < 2 or a[0] not in ("start", "run", "back"): sys.exit(__doc__)
+def wait(text):
+    print("\n" + text)
+    try: input("Then press Return here: ")
+    except EOFError: pass
+def every_step(ip, port, exe):
+    """start, a look at what was installed, run, and always back."""
+    again = [ip, str(port)]; f = send.connect(ip, port); done = send.there(f, PREFIX) and not send.exists(f, PREFIX + "/.copying"); f.quit()
+    found = "the installer did not finish"
+    try:
+        wait("Close FruityStation on the PS5 if it is open (Options, Close Game).")
+        if done: print("The test folder is already on the PS5, so it is used again."); profile(send.connect(ip, port), "C:\\Setup\\installer.exe", machine(exe))
+        else: main(["start", *again, str(exe)])
+        wait("1. Open FruityStation on the PS5 and press Start. FL Studio's installer should open.\n2. Go through it. Keep the default folders, and untick starting FL Studio at the end.\n3. When it finishes, or if it gets stuck, close FruityStation (Options, Close Game).")
+        main(["run", *again]); found = "the installer works, FL Studio was installed on the PS5"
+        wait("FL Studio was installed! Open FruityStation again: this time it starts that new copy, in trial mode.\nSee if it opens and plays, then close FruityStation.")
+    finally:
+        print("\nRESULT: " + found)
+        try: main(["back", *again])
+        except (OSError, SystemExit) as e: print(f"Your normal FL Studio was not put back ({e}). Run this when the PS5 answers:  python3 tools/installer_test.py back {ip}")
+        print("Now get the logs and send me the zip:  bash app/get_logs.sh " + ip)
+def main(a=None):
+    a = a or sys.argv[1:]
+    if len(a) < 2 or a[0] not in ("all", "start", "run", "back"): sys.exit(__doc__)
     ip = a[1]; port = int(a[2]) if len(a) > 2 and a[2].isdigit() else 2121; rest = [x for x in a[2:] if not x.isdigit()]
     try: f = send.connect(ip, port)
     except OSError as e: die(f"no FTP server at {ip} ({e})")
     if not send.exists(f, PROFILE): die("FruityStation is not installed on this PS5 yet")
+    if a[0] == "all":
+        f.quit(); exe = pathlib.Path(rest[0]).expanduser() if rest else die("give the FL Studio Windows installer as well")
+        if not exe.is_file(): die(f"{exe} was not found")
+        machine(exe); every_step(ip, port, exe); return
     if a[0] == "back":
         if not KEEP.is_file(): die("nothing to put back")
         f.storbinary(f"STOR {PROFILE}", io.BytesIO(KEEP.read_bytes())); f.quit()
         print("DONE. FruityStation opens your normal FL Studio again. The test folder is still on the PS5."); return
     if a[0] == "run":
         base = f"{PREFIX}/drive_c/Program Files/Image-Line"
-        if not send.there(f, base): die("the installer left no Image-Line folder. Send me the logs: bash app/get_logs.sh " + ip)
+        if not send.there(f, base): die("the installer left no Image-Line folder.")
         lines = []; f.cwd(base); f.retrlines("LIST", lines.append)
         names = [l.split(None, 8)[8] for l in lines if l[0] == "d" and len(l.split(None, 8)) == 9]
         fl = [n for n in sorted(names) if send.exists(f, f"{base}/{n}/FL64.exe")]
-        if not fl: die("there is no FL64.exe in it. Send me the logs: bash app/get_logs.sh " + ip)
+        if not fl: die("there is no FL64.exe in it.")
         profile(f, f"C:\\Program Files\\Image-Line\\{fl[-1]}\\FL64.exe", "pe64"); f.quit()
         print(f"DONE. The next start opens the {fl[-1]} that was installed on the PS5."); return
     if not rest: die("give the FL Studio Windows installer as well")

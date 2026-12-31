@@ -1,3 +1,42 @@
+diff --git a/native/pw_osk_ps5.c b/native/pw_osk_ps5.c
+index dab6664..0ac63ec 100644
+--- a/native/pw_osk_ps5.c
++++ b/native/pw_osk_ps5.c
+@@ -115,6 +115,11 @@ int pw_osk_ps5_open(PwOskPs5 *osk, const PwOskPs5Ops *ops, int32_t user_id)
+ }
+ 
+ int pw_osk_ps5_show(PwOskPs5 *osk, const char *title)
++{
++    return pw_osk_ps5_show_text(osk, title, NULL);
++}
++
++int pw_osk_ps5_show_text(PwOskPs5 *osk, const char *title, const uint16_t *text)
+ {
+     char line[160];
+ 
+@@ -131,6 +136,7 @@ int pw_osk_ps5_show(PwOskPs5 *osk, const char *title)
+         logf_(osk, line);
+     }
+     memset(osk->text, 0, sizeof(osk->text));
++    for (size_t i = 0; text && i + 1 < PW_OSK_PS5_TEXT && text[i]; i++) osk->text[i] = text[i];
+     pw_osk_ps5_utf16(title ? title : "prospero-win", osk->title, PW_OSK_PS5_TITLE);
+     memset(&osk->param, 0, sizeof(osk->param));
+     osk->param.user_id = osk->user_id;
+diff --git a/native/pw_osk_ps5.h b/native/pw_osk_ps5.h
+index 1ac1fa1..f706b8c 100644
+--- a/native/pw_osk_ps5.h
++++ b/native/pw_osk_ps5.h
+@@ -123,6 +123,10 @@ int pw_osk_ps5_open(PwOskPs5 *osk, const PwOskPs5Ops *ops, int32_t user_id);
+  * common-dialog family up the first time. PW_OK when the system took it;
+  * the title then polls. */
+ int pw_osk_ps5_show(PwOskPs5 *osk, const char *title);
++/* The same with text to start from, NUL-terminated; what does not fit is
++ * left out. After pw_osk_ps5_poll returned 1, osk->text is what the keyboard
++ * held and osk->last_outcome whether it was accepted (PW_OSK_PS5_OK). */
++int pw_osk_ps5_show_text(PwOskPs5 *osk, const char *title, const uint16_t *text);
+ 
+ /* Ends a dialog that is still up (the title is leaving the game); nothing
+  * otherwise. */
 diff --git a/native/pw_wine_prefix.c b/native/pw_wine_prefix.c
 index 2dbcbac..06a9b1b 100644
 --- a/native/pw_wine_prefix.c
@@ -94,20 +133,21 @@ index b639c63..24c1f55 100644
 +
  #endif
 diff --git a/native/wine64_main.c b/native/wine64_main.c
-index cbf29ef..e8db4ea 100644
+index cbf29ef..89addb0 100644
 --- a/native/wine64_main.c
 +++ b/native/wine64_main.c
-@@ -25,6 +25,9 @@
+@@ -25,6 +25,10 @@
   * launcher: started with no game it starts its one profile, and where the
   * title would go back to the launcher it closes, to the console's home.
   */
 +#include "fruity_session.h"
++#include "fruity_text.h"
 +#include "fruity_radial.h"
 +#include "fruity_menu.h"
  #include "ps5log/ps5log.h"
  #include "pw_diagnostics.h"
  #undef PS5LOG_LOG
-@@ -326,7 +329,9 @@ enum { PW_WINE64_MAX_FRAME = 1920 * 1200 * 4, PW_WINE64_TICK_US = 16000,
+@@ -326,7 +330,9 @@ enum { PW_WINE64_MAX_FRAME = 1920 * 1200 * 4, PW_WINE64_TICK_US = 16000,
         PW_WINE64_TICKS_PER_S = 60, PW_WINE64_CLOSE_WAIT_S = 5, PW_WINE64_LEAVE_WAIT_S = 5,
         /* Options+Create are also Start+Select, which games use together:
          * closing takes a hold no game asks for. */
@@ -118,7 +158,7 @@ index cbf29ef..e8db4ea 100644
  
  /* The modes in which the DualSense is also the game's controller: an Xbox
   * one (xinput) or a DualShock 4 (playstation). */
-@@ -752,6 +757,9 @@ static size_t sink_used;
+@@ -752,6 +758,9 @@ static size_t sink_used;
  static pthread_mutex_t sink_lock = PTHREAD_MUTEX_INITIALIZER;
  static volatile unsigned long sink_calls;
  
@@ -128,7 +168,7 @@ index cbf29ef..e8db4ea 100644
  static void wine_output_sink(const char *str, size_t len)
  {
      sink_calls++;
-@@ -760,6 +768,8 @@ static void wine_output_sink(const char *str, size_t len)
+@@ -760,6 +769,8 @@ static void wine_output_sink(const char *str, size_t len)
          if (str[i] == '\n' || sink_used == sizeof(sink_line) - 1) {
              sink_line[sink_used] = 0;
              PS5LOG_LOG("WINE %s", sink_line);
@@ -137,7 +177,7 @@ index cbf29ef..e8db4ea 100644
              sink_used = 0;
              if (str[i] == '\n') continue;
          }
-@@ -770,6 +780,33 @@ static void wine_output_sink(const char *str, size_t len)
+@@ -770,6 +781,36 @@ static void wine_output_sink(const char *str, size_t len)
  
  /* ---- frames and input -------------------------------------------------- */
  
@@ -147,6 +187,9 @@ index cbf29ef..e8db4ea 100644
 + * Windows number in bits 16-31, width in 32-39 and height in 40-47, for the log. */
 +static volatile uint64_t fruity_pointer;
 +static FruityTyping fruity_typing_state;
++static FruityTextShare fruity_share;
++_Static_assert(FRUITY_TEXT_MAX == PW_OSK_PS5_TEXT, "the keyboard and its text have one size");
++static FruityText fruity_text;
 +/* view with the open menu or wheel over it, in memory of its own; view itself without the memory. */
 +static PwPresentView fruity_radial_view(const PwPresentView *view)
 +{
@@ -171,7 +214,7 @@ index cbf29ef..e8db4ea 100644
  /* Wine presents on its own threads: keep a copy for the main thread. The
   * two frame buffers are mapped, not static: the title image must stay clear
   * of the low range PE32 executables occupy, and libc's heap is too small. */
-@@ -1550,6 +1587,26 @@ static int players_stop, players_stopped;
+@@ -1550,6 +1591,26 @@ static int players_stop, players_stopped;
  /* Wine ends the process with exit() when its last program ends. A generic
   * title returns to its catalog; a per-game title records the observation and
   * returns to Home. The callback does not carry Wine's exit status. */
@@ -198,7 +241,7 @@ index cbf29ef..e8db4ea 100644
  static void on_exit_report(void)
  {
      PS5LOG_LOG("PW_WINE64 exit sink_calls=%lu", sink_calls);
-@@ -1580,6 +1637,15 @@ static void on_exit_report(void)
+@@ -1580,6 +1641,15 @@ static void on_exit_report(void)
          }
          pw_title_session_close(&title_session);
      } else {
@@ -214,16 +257,16 @@ index cbf29ef..e8db4ea 100644
          restart_title(NULL, launch.cycle + 1u, "wine-exit");
      }
      pw_diagnostics_close("wine64-exit");
-@@ -2132,7 +2198,7 @@ int main(int argc, char **argv)
+@@ -2132,7 +2202,7 @@ int main(int argc, char **argv)
      static char radv_cache[PW_WINE_LIBRARY_PATH + 16];
      static char process_name[PW_WINE_LAUNCH_PATH_MAX];
      enum { WINE64_FIXED_ENV_COUNT = 7,
 -           WINE64_PROFILE_ENV_CAPACITY = 7 + PW_GAME_GRAPHICS_ENV_MAX + PW_GAME_DISPLAY_ENV_MAX +
-+           WINE64_PROFILE_ENV_CAPACITY = 8 + PW_GAME_GRAPHICS_ENV_MAX + PW_GAME_DISPLAY_ENV_MAX +
++           WINE64_PROFILE_ENV_CAPACITY = 9 + PW_GAME_GRAPHICS_ENV_MAX + PW_GAME_DISPLAY_ENV_MAX +
                                           PW_GAME_RUNTIME_ENV_MAX + PW_GAME_VERSION_ENV_MAX + PW_GAME_CPU_ENV_MAX +
                                           PW_GAME_CLOCK_ENV_MAX +
                                           PW_GAME_DEBUG_ENV_MAX + PW_GAME_ENVIRONMENT_MAX };
-@@ -2327,6 +2393,8 @@ int main(int argc, char **argv)
+@@ -2327,6 +2397,8 @@ int main(int argc, char **argv)
      /* The game's profile: its prefix, desktop, scaling and input. A bare
       * path= runs in the default prefix with nothing bound. */
      pw_game_input_init(&game_input);
@@ -232,7 +275,7 @@ index cbf29ef..e8db4ea 100644
      game = per_game_mode ? per_game_profile :
             (launch.app ? pw_wine_library_find(&library, launch.app->id) : NULL);
      if (game && strcmp(game->app.prefix, "default"))
-@@ -2500,6 +2568,11 @@ int main(int argc, char **argv)
+@@ -2500,6 +2572,14 @@ int main(int argc, char **argv)
              snprintf(desktop, sizeof(desktop), "%ux%u", (unsigned)game->display.width,
                       (unsigned)game->display.height);
              extra[config.extra_env_count++] = (PwWineStartEnv){ "WINE_PS5_DESKTOP", desktop };
@@ -240,11 +283,14 @@ index cbf29ef..e8db4ea 100644
 +                static char address[24];
 +                snprintf(address, sizeof(address), "%llx", (unsigned long long)(uintptr_t)&fruity_pointer);
 +                extra[config.extra_env_count++] = (PwWineStartEnv){ "FRUITY_POINTER", address };
++                static char share[24];
++                snprintf(share, sizeof(share), "%llx", (unsigned long long)(uintptr_t)&fruity_share);
++                extra[config.extra_env_count++] = (PwWineStartEnv){ "FRUITY_TEXT", share };
 +            }
          }
          /* OpenGL selects the native Zink provider; preserve other per-game
           * overrides such as DXVK when composing it. */
-@@ -2709,6 +2782,13 @@ int main(int argc, char **argv)
+@@ -2709,6 +2789,13 @@ int main(int argc, char **argv)
              PS5LOG_LOG("PW_WINE64 input map=%d other=%d", game_input.map.on, other_input.map.on);
          /* What Wine gives the game as NumberOfProcessors. */
          PS5LOG_LOG("PW_WINE64 cpus online=%ld", sysconf(_SC_NPROCESSORS_ONLN));
@@ -258,7 +304,7 @@ index cbf29ef..e8db4ea 100644
          {
              /* The temp folders the prefix names, which a prefix made on the
               * PC may lack on the console (src/pw_prefix_temp.h). */
-@@ -3118,6 +3198,19 @@ int main(int argc, char **argv)
+@@ -3118,6 +3205,19 @@ int main(int argc, char **argv)
          PwWineInput events[2 * PW_GAME_BUTTON_COUNT + 5];
          int presented = 0;
  
@@ -278,7 +324,7 @@ index cbf29ef..e8db4ea 100644
          /* The USB keyboard and mouse; one plugged in later is found by a
           * retry every few seconds. */
          if (post_input && hid.ops.load_module) {
-@@ -3145,6 +3238,7 @@ int main(int argc, char **argv)
+@@ -3145,6 +3245,7 @@ int main(int argc, char **argv)
              }
              for (size_t i = 0; i < poll.count; i++) {
                  if (dialog && poll.events[i].down) continue;
@@ -286,7 +332,7 @@ index cbf29ef..e8db4ea 100644
                  input = (PwWineInput){ poll.events[i].kind == PW_HID_EVENT_KEY ? PW_WINE_INPUT_KEY :
                                         PW_WINE_INPUT_MOUSE_BUTTON, poll.events[i].code, 0, 0,
                                         poll.events[i].down };
-@@ -3369,6 +3463,48 @@ int main(int argc, char **argv)
+@@ -3369,6 +3470,48 @@ int main(int argc, char **argv)
           * keyboard has the pad the map does not run, so what it keeps from
           * the game stays kept, and the controller is idle. */
          map_count = 0;
@@ -335,7 +381,7 @@ index cbf29ef..e8db4ea 100644
          if (pad_read && game_input.map.on && others_idle) {
              map_pad = *seen;
              map_pad.core.previous_buttons = map_pad.core.pressed_edges = map_pad.core.released_edges = 0;
-@@ -3493,6 +3629,10 @@ int main(int argc, char **argv)
+@@ -3493,6 +3636,10 @@ int main(int argc, char **argv)
                                            post_input, &dropped);
              refused += dropped;
          }
@@ -346,7 +392,52 @@ index cbf29ef..e8db4ea 100644
          /* A dialog box the game waits on (a message box) shows over its
           * frames (Wine patch 1057), also before the game has shown anything:
           * it is content, and the spinner must not hide it. */
-@@ -3650,10 +3790,16 @@ int main(int argc, char **argv)
+@@ -3588,10 +3735,42 @@ int main(int argc, char **argv)
+             PwOskKey osk_keys[PW_OSK_KEYS_PER_TICK];
+             size_t count;
+ 
+-            if (pw_osk_request(&osk))
++            /* FruityStation's one program: the keyboard edits the box's own text (fruity_text.h) */
++            if (single_program()) {
++                if (pw_osk_request(&osk)) {
++                    if (fruity_text.state == FT_IDLE) {
++                        fruity_text_begin(&fruity_text, &fruity_share, (int)(__atomic_load_n(&fruity_pointer, __ATOMIC_RELAXED) & 1) || fruity_share.caret);
++                        PS5LOG_LOG("PW_WINE64 keyboard asked for selects=%d caret=%u", fruity_text.selects, (unsigned)fruity_share.caret);
++                    }
++                    int wake = 0;
++                    const int ready = fruity_text_ready(&fruity_text, &fruity_share, now / 1000000u, &wake);
++                    if (wake) { PwWineInput nothing = { PW_WINE_INPUT_MOUSE_MOVE, 0, 0, 0, 0 }; if (post_input(&nothing) == 0) posted++; else refused++; }
++                    if (ready) {
++                        fruity_share.note[sizeof(fruity_share.note) - 1] = 0;
++                        PS5LOG_LOG("PW_WINE64 keyboard text found=%d long=%d way=%d %s", fruity_text.have, fruity_text.long_text, fruity_text.way, fruity_share.note);
++                        const int up = pw_osk_ps5_show_text(&osk_ps5, game ? game->app.name : NULL, fruity_text.was) == PW_OK;
++                        pw_osk_opened(&osk, up);
++                        if (!up) fruity_text_done(&fruity_text, NULL);
++                    }
++                }
++                if (osk_ps5.showing) {
++                    const int ended = pw_osk_ps5_poll(&osk_ps5, typed, sizeof(typed));
++                    if (ended) {
++                        fruity_text_done(&fruity_text, ended == 1 && osk_ps5.last_outcome == PW_OSK_PS5_OK ? osk_ps5.text : NULL);
++                        pw_osk_finished(&osk, NULL);
++                    }
++                }
++                FruityTextKey keys[6];
++                const int n = fruity_text_keys(&fruity_text, keys);
++                for (int i = 0; i < n; i++) {
++                    PwWineInput input = { PW_WINE_INPUT_KEY, keys[i].vk, keys[i].character, 0, keys[i].down };
++                    if (post_input(&input) == 0) posted++;
++                    else refused++;
++                }
++            } else if (pw_osk_request(&osk))
+                 pw_osk_opened(&osk, pw_osk_ps5_show(&osk_ps5,
+                                                     game ? game->app.name : NULL) == PW_OK);
+-            if (osk_ps5.showing) {
++            if (!single_program() && osk_ps5.showing) {
+                 int ended = pw_osk_ps5_poll(&osk_ps5, typed, sizeof(typed));
+                 if (ended) pw_osk_finished(&osk, ended == 1 ? typed : NULL);
+             }
+@@ -3650,10 +3829,16 @@ int main(int argc, char **argv)
          if (video_status == PW_OK && frame_shown) {
              PwPresentFrame spinner;
              const PwPresentFrame *next;
@@ -367,7 +458,7 @@ index cbf29ef..e8db4ea 100644
                      shown++;          /* present waits for the vblank */
                      presented = 1;
                      if (!pw_spinner_frame_blank(view.pixels, view.width, view.height, view.stride))
-@@ -3684,7 +3830,7 @@ int main(int argc, char **argv)
+@@ -3684,7 +3869,7 @@ int main(int argc, char **argv)
                         pad.touch_left ? "left" : "right");
          combo_ticks = pad_status == PW_OK && (pad.core.previous_buttons & PAD_CLOSE) == PAD_CLOSE ?
                        combo_ticks + 1 : 0;
@@ -376,7 +467,7 @@ index cbf29ef..e8db4ea 100644
              (combo_ticks >= PW_WINE64_CLOSE_HOLD_S * PW_WINE64_TICKS_PER_S ||
               (PW_WINE64_SECONDS && now - started >= (uint64_t)PW_WINE64_SECONDS * 1000000000u))) {
              static const PwWineInput alt_f4[] = {
-@@ -3697,9 +3843,10 @@ int main(int argc, char **argv)
+@@ -3697,9 +3882,10 @@ int main(int argc, char **argv)
                  if (players.slot[i].opened) (void)pw_pad_ps5_vibrate(&players.slot[i], 0, 0);
              for (size_t i = 0; post_input && i < sizeof(alt_f4) / sizeof(alt_f4[0]); i++)
                  (void)post_input(&alt_f4[i]);
@@ -390,7 +481,7 @@ index cbf29ef..e8db4ea 100644
              if (per_game_mode) (void)pw_title_session_failed(&title_session, 0, 0);
              pw_pad_players_close(&players);
 diff --git a/src/pw_wine_start.h b/src/pw_wine_start.h
-index 5e78b58..045d877 100644
+index 5e78b58..f832834 100644
 --- a/src/pw_wine_start.h
 +++ b/src/pw_wine_start.h
 @@ -18,7 +18,7 @@
@@ -398,7 +489,7 @@ index 5e78b58..045d877 100644
  
  enum {
 -    PW_WINE_START_MAX_ENV = 42,
-+    PW_WINE_START_MAX_ENV = 44,
++    PW_WINE_START_MAX_ENV = 45,
      /* wine, the executable and every word a profile's arguments may split into */
      PW_WINE_START_MAX_ARGS = 2 + PW_WINE_LAUNCH_WORDS,
      /* Stages, reported so a failed start names where it stopped. */
@@ -457,6 +548,133 @@ index 0000000..b513dbc
 +}
 +
 +#endif
+diff --git a/native/fruity_text.h b/native/fruity_text.h
+new file mode 100644
+index 0000000..00883df
+--- /dev/null
++++ b/native/fruity_text.h
+@@ -0,0 +1,121 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++#pragma once
++/* The PS5's keyboard as an editor of the text box it was opened for: it starts with the text that is there, and what
++ * is accepted replaces it. The text is read the way a person would, by selecting the line and copying it; Wine's window
++ * code hands that copy over through FruityTextShare instead of the clipboard, so what was copied before stays there.
++ * A password box, and any box in a window about signing in, is not read, so a password is never shown. */
++#include <stdint.h>
++#include <string.h>
++uint16_t pw_osk_character_vk(char character, int *shift);   /* src/pw_osk.c */
++
++/* Written by Wine's window code (runtime/win32u-see-through-windows.patch has the same layout). */
++typedef struct FruityTextShare {
++    volatile uint32_t want;    /* the title: the next copy is for the keyboard */
++    volatile uint32_t got;     /* a copy came; size and text are set */
++    volatile uint32_t caret;   /* a text caret is on the screen */
++    uint32_t size;             /* characters of the whole copy */
++    uint16_t text[1024];       /* as many of them as fit, and a 0 */
++    volatile uint32_t ask;     /* 1: Wine posts WM_COPY to the box; 2: it takes the box's window text */
++    char note[200];            /* what Wine saw, for the log: never the text */
++} FruityTextShare;
++
++enum { FRUITY_TEXT_MAX = 256, FT_SHIFT = 0x10000, FT_CTRL = 0x20000, FT_UNICODE = 0x40000,
++       FT_STEP_MS = 180, FT_SETTLE_MS = 60, FT_VK_PACKET = 0xe7 };
++enum { FT_IDLE, FT_READING, FT_WAITING, FT_READY, FT_TYPING };
++typedef struct FruityTextKey { uint16_t vk, character; uint8_t down; } FruityTextKey;
++typedef struct FruityText {
++    int state, selects, have, long_text, way, arrived;   /* way: 1 WM_COPY, 2 Ctrl+C, 3 the window text */
++    uint64_t until;
++    uint16_t was[FRUITY_TEXT_MAX];
++    uint32_t script[FRUITY_TEXT_MAX + 8];
++    int count, at, ups;
++    FruityTextKey up[3];
++} FruityText;
++
++static inline void ft_add(FruityText *t, uint32_t key) { if (t->count < (int)(sizeof(t->script) / sizeof(t->script[0]))) t->script[t->count++] = key; }
++static inline void ft_select(FruityText *t) { ft_add(t, 0x23); ft_add(t, 0x24 | FT_SHIFT); }   /* End, Shift+Home: the line the caret is in */
++
++/* The keyboard is about to open. selects: a text box has the focus, so its text can be read and replaced. */
++static inline void fruity_text_begin(FruityText *t, FruityTextShare *share, int selects)
++{
++    memset(t, 0, sizeof(*t));
++    share->want = share->got = 0;
++    if (!(t->selects = selects)) { t->state = FT_READY; return; }
++    __atomic_store_n(&share->want, 1u, __ATOMIC_RELEASE);
++    memset(share->note, 0, sizeof(share->note)); share->ask = 0;
++    ft_select(t);
++    t->state = FT_READING;
++}
++
++/* The keys to post this tick: what went down last tick goes up, then the next one goes down. out holds 6. */
++static inline int fruity_text_keys(FruityText *t, FruityTextKey *out)
++{
++    int n = 0;
++    FruityTextKey was = { 0, 0, 0 };
++    if (t->state != FT_READING && t->state != FT_TYPING) return 0;
++    if (t->ups) was = t->up[0];
++    for (int i = 0; i < t->ups; i++) out[n++] = t->up[i];
++    t->ups = 0;
++    if (t->at < t->count) {
++        const uint32_t key = t->script[t->at];
++        FruityTextKey k = { (uint16_t)key, 0, 1 };
++        if (key & FT_UNICODE) { k.character = k.vk; k.vk = FT_VK_PACKET; }
++        if (was.vk == k.vk) return n;   /* the same key again: up for a tick first */
++        t->at++;
++        if (key & FT_CTRL) out[n++] = (FruityTextKey){ 0x11, 0, 1 };
++        if (key & FT_SHIFT) out[n++] = (FruityTextKey){ 0x10, 0, 1 };
++        out[n++] = k; k.down = 0; t->up[t->ups++] = k;
++        if (key & FT_SHIFT) t->up[t->ups++] = (FruityTextKey){ 0x10, 0, 0 };
++        if (key & FT_CTRL) t->up[t->ups++] = (FruityTextKey){ 0x11, 0, 0 };
++    } else if (!n && t->state == FT_TYPING) t->state = FT_IDLE;
++    return n;
++}
++
++/* 1 when the keyboard can open; t->was is then its first text. The box is asked in three ways, one after the
++ * other, until one gives the text. *wake is set when Wine must look at share->ask: post it any input. */
++static inline int fruity_text_ready(FruityText *t, FruityTextShare *share, uint64_t ms, int *wake)
++{
++    if (t->state == FT_READING && t->at == t->count && !t->ups) {
++        if (!t->way) { t->way = 1; __atomic_store_n(&share->ask, 1u, __ATOMIC_RELEASE); *wake = 1; }
++        t->state = FT_WAITING; t->until = ms + FT_STEP_MS;
++    }
++    if (t->state == FT_WAITING) {
++        if (!t->arrived && __atomic_load_n(&share->got, __ATOMIC_ACQUIRE)) { t->arrived = 1; t->until = ms + FT_SETTLE_MS; }   /* a copy can come in more than one format */
++        if (ms < t->until) return 0;
++        if (t->arrived) {
++            uint32_t n = 0;
++            while (n < FRUITY_TEXT_MAX - 1 && share->text[n] >= 32) n++;
++            if (n && n == share->size) { memcpy(t->was, share->text, n * 2); t->was[n] = 0; t->have = 1; }
++            else if (share->size) t->long_text = 1;   /* more than the keyboard holds, or not one line: only add to it */
++        } else if (t->way == 1) {
++            t->way = 2; t->count = t->at = 0; ft_add(t, 'C' | FT_CTRL); t->state = FT_READING; return 0;
++        } else if (t->way == 2) {
++            t->way = 3; __atomic_store_n(&share->ask, 2u, __ATOMIC_RELEASE); *wake = 1; t->until = ms + FT_STEP_MS; return 0;
++        }
++        __atomic_store_n(&share->want, 0u, __ATOMIC_RELEASE); t->state = FT_READY;
++    }
++    return t->state == FT_READY;
++}
++
++/* The keyboard closed. text: what it held, when Done was pressed; NULL when it was cancelled. */
++static inline void fruity_text_done(FruityText *t, const uint16_t *text)
++{
++    const int replace = t->selects && !t->long_text;
++    int same = 1;
++    t->count = t->at = t->ups = 0; t->state = FT_TYPING;
++    if (text && !text[0] && !replace) text = NULL;   /* nothing typed, and what is there stays */
++    if (!text) { if (t->selects) ft_add(t, 0x23); return; }   /* let go of the selection */
++    if (!t->have && t->selects) same = 0;   /* not known, so what the keyboard showed is what the box gets */
++    else for (int i = 0; i < FRUITY_TEXT_MAX; i++) { if (text[i] != t->was[i]) { same = 0; break; } if (!text[i]) break; }
++    if (!same) {
++        if (replace) ft_select(t); else if (t->selects) ft_add(t, 0x23);
++        if (!text[0]) ft_add(t, 0x2e);
++        for (int i = 0; i < FRUITY_TEXT_MAX - 1 && text[i]; i++) {
++            int shift = 0;
++            const uint16_t vk = text[i] >= 32 && text[i] < 127 ? pw_osk_character_vk((char)text[i], &shift) : 0;
++            if (vk) ft_add(t, vk | (shift ? (uint32_t)FT_SHIFT : 0u));
++            else if (text[i] >= 32) ft_add(t, text[i] | (uint32_t)FT_UNICODE);
++        }
++    }
++    ft_add(t, 0x0d);
++}
 diff --git a/native/fruity_radial.h b/native/fruity_radial.h
 new file mode 100644
 index 0000000..45d9714
@@ -751,7 +969,7 @@ index 0000000..df6c6f1
 +static const Font big = { 35, {0,315,700,1295,1995,2695,3745,4445,4830,5285,5740,6335,7070,7455,7980,8365,8820,9520,10010,10675,11375,12075,12740,13440,14070,14770,15470,15855,16240,16975,17710,18445,19040,20055,20825,21525,22295,23065,23730,24360,25165,25970,26320,26950,27685,28315,29260,30065,30870,31570,32375,33075,33775,34475,35245,36015,37065,37835,38605,39305,39760,40215,40670,41230,41755,42175,42805,43470,44100,44765,45395,45850,46515,47180,47530,47880,48510,48860,49805,50470,51135,51800,52465,52920,53515,53935,54600,55230,56105,56735,57365,57995,58520,58940,59465,60200}, {7,9,14,17,18,27,18,9,10,10,15,18,9,13,9,10,18,11,17,17,18,17,17,16,17,17,9,9,18,18,18,15,27,20,18,20,20,16,16,20,20,7,16,19,15,25,20,21,17,21,18,18,18,20,20,28,19,19,18,10,10,10,13,13,9,16,17,16,17,16,10,17,17,7,7,15,7,24,17,16,17,17,11,15,10,17,16,23,15,16,15,12,10,12,18}, {9,11,17,20,20,30,20,11,13,13,17,21,11,15,11,13,20,14,19,20,20,19,20,18,20,20,11,11,21,21,21,17,29,22,20,22,22,19,18,23,23,10,18,21,18,27,23,23,20,23,20,20,20,22,22,30,22,22,20,13,13,13,16,15,12,18,19,18,19,18,13,19,19,10,10,18,10,27,19,19,19,19,13,17,12,19,18,25,18,18,18,15,12,15,21}, big_px };
 diff --git a/native/fruity_menu.h b/native/fruity_menu.h
 new file mode 100644
-index 0000000..c8393cf
+index 0000000..3809776
 --- /dev/null
 +++ b/native/fruity_menu.h
 @@ -0,0 +1,174 @@
@@ -766,7 +984,7 @@ index 0000000..c8393cf
 +#include "fruity_radial_core.h"
 +#include "fruity_menu_art.h"
 +
-+#define FRUITY_VERSION "0.6.3 beta"
++#define FRUITY_VERSION "0.6.5 beta"
 +enum { MENU_W = 1240, MENU_H = 740, MENU_SIDE = 400, MENU_ROW = 66, MENU_TOP = 248,
 +       FRUITY_UP = 0x10, FRUITY_DOWN = 0x40, FRUITY_CIRCLE = 0x2000, FRUITY_CROSS = 0x4000, FRUITY_TOUCHPAD = 0x100000,
 +       FRUITY_LEAVE_MS = 3000 };
@@ -862,8 +1080,8 @@ index 0000000..c8393cf
 +    { 0, "Press Cross to save. The first time, FL Studio" }, { 0, "asks for a name." }, { 0, "" }, { 0, "Projects and exports are kept on the PS5 in:" },
 +    { 0, "Documents > Image-Line > FL Studio" }, { 0, "" }, { 0, "Copy them to your computer with an FTP app," }, { 0, "and keep a backup of anything you care about." }, { 0, 0 } };
 +static const MenuRow menu_keys[] = {
-+    { 0, "The PS5's keyboard opens by itself when you" }, { 0, "click a text box in FL Studio." }, { 0, "" }, { 0, "If it doesn't, press Cross here, or press the" }, { 0, "touchpad with two fingers." },
-+    { 0, "" }, { 0, "It stays away while you type on a USB keyboard." }, { 0, 0 } };
++    { 0, "The PS5's keyboard opens by itself when you" }, { 0, "click a text box. It shows the text that's there," }, { 0, "and Done replaces it with what you typed." }, { 0, "" },
++    { 0, "If it doesn't open, press Cross here, or press" }, { 0, "the touchpad with two fingers." }, { 0, "" }, { 0, "It stays away while you type on a USB keyboard." }, { 0, 0 } };
 +static const MenuRow menu_close[] = {
 +    { 0, "Press Cross to close. FL Studio asks first if you" }, { 0, "have unsaved work, and your settings are saved." }, { 0, "" },
 +    { 0, "If FL Studio is stuck, hold Cross for 3 seconds." }, { 0, "That closes it without saving." }, { 0, 0 } };
