@@ -1,5 +1,5 @@
 """python3 tests/test_all.py  (Linux with gcc for the mock test; clang tools are needed for the delay-load test)"""
-import importlib.util, pathlib, shutil, subprocess, tempfile, unittest
+import importlib.util, pathlib, shutil, subprocess, sys, tempfile, unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("inspect_fl", ROOT / "tools/inspect_fl.py")
 fl = importlib.util.module_from_spec(spec); spec.loader.exec_module(fl)
@@ -46,6 +46,32 @@ class Tests(unittest.TestCase):
             self.assertIn("Z:\\Imp ort\\fruitystation-fonts\\arialbd.ttf -> C:\\windows\\Fonts\\arialbd.ttf", good.stdout)
             self.assertIn("verdanab.ttf : already there", good.stdout)
             self.assertEqual(subprocess.run([str(exe), "x"], capture_output=True).returncode, 1)
+    def test_session_logic(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); text = (ROOT / "app/fixed-profile.patch").read_text().split("+++ b/native/fruity_session.h\n")[1].split("\ndiff --git")[0]
+            (t / "fruity_session.h").write_text("".join(l[1:] + "\n" for l in text.splitlines() if l.startswith("+")))
+            subprocess.run(["gcc", "-Wall", "-Werror", "-I", str(t), str(ROOT / "tests/session_test.c"), "-o", str(t / "s")], check=True)
+            self.assertEqual(subprocess.run([str(t / "s")], capture_output=True, text=True).stdout, "ok\n")
+
+    def patched_test(self, patch, names, source):
+        """Compiles a test against headers that a patch adds."""
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); text = (ROOT / patch).read_text()
+            for name in names:
+                body = text.split("/" + name + "\n@@", 1)[1].split("\n", 1)[1].split("\ndiff --git", 1)[0]
+                (t / name).write_text("".join(l[1:] + "\n" for l in body.split("\n") if l.startswith("+")))
+            subprocess.run(["gcc", "-O1", "-w", "-I", str(t), str(ROOT / source), "-o", str(t / "s")], check=True)
+            self.assertEqual(subprocess.run([str(t / "s")], capture_output=True, text=True).stdout, "ok\n")
+
+    @unittest.skipUnless(shutil.which("gcc"), "needs gcc")
+    def test_wheels(self):
+        self.patched_test("app/fixed-profile.patch", ["fruity_radial.h", "fruity_radial_core.h", "fruity_radial_art.h"], "tests/wheels_test.c")
+
+    @unittest.skipUnless(shutil.which("gcc"), "needs gcc")
+    def test_see_through_windows(self):
+        self.patched_test("runtime/win32u-see-through-windows.patch", ["ps5_compose.h"], "tests/compose_test.c")
+
+    @unittest.skipUnless(shutil.which("gcc"), "needs gcc")
     def test_radial_logic(self):
         """The radial menu program against a scripted Windows: controller, keyboard, layout file, other programs in front."""
         with tempfile.TemporaryDirectory() as t:
@@ -109,5 +135,47 @@ class Tests(unittest.TestCase):
             self.assertEqual((prefix / "drive_c/windows/Fonts/arial.ttf").read_text(), "kit")
             self.assertTrue((prefix / "drive_c/windows/Fonts/verdana.ttf").is_file())
             self.assertTrue((t / "out/homebrew/FAKE20260/eboot.bin").stat().st_mode & 0o111)
+
+    def test_send_to_ps5(self):
+        """The whole copy over a server that drops every ninth file, then the refusals."""
+        import filecmp; sys.path.insert(0, str(ROOT / "tests")); import ftp_server
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); (t / "ps5/data").mkdir(parents=True); pack = t / "pack"
+            for i in range(60):
+                f = pack / ["homebrew/FAKE20260/win", "fruitystation/prefixes/fl-studio/drive_c/Program Files/Image-Line/FL Studio 2026", "fruitystation/profiles"][i % 3] / f"d{i % 4}" / f"file {i}.dll"
+                f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(bytes([i]) * (i * 3000))
+            srv = ftp_server.start(t / "ps5", 9); port = str(srv.server_address[1])
+            run = lambda: subprocess.run([sys.executable, str(ROOT / "app/send_to_ps5.py"), "127.0.0.1", port, "--package", str(pack)], capture_output=True, text=True)
+            r = run(); self.assertIn("DONE", r.stdout, r.stderr)
+            for f in pack.rglob("*.dll"): self.assertTrue(filecmp.cmp(f, t / "ps5/data" / f.relative_to(pack), shallow=False), f)
+            self.assertFalse((t / "ps5/data/fruitystation/.install-in-progress").exists())
+            stored = srv.stored; r = run(); self.assertIn("already set up", r.stderr); self.assertEqual(srv.stored, stored)      # never over someone's projects
+            (t / "ps5/data/fruitystation/.install-in-progress").write_text("x"); r = run(); self.assertIn("DONE", r.stdout, r.stderr); self.assertLess(srv.stored - stored, 5)   # goes on
+            srv.shutdown(); srv.server_close(); self.assertIn("no FTP server", run().stderr)
+
+    def test_clean_test(self):
+        """Save, a new install, restore: the first setup comes back byte for byte, and a refusal changes nothing."""
+        import os; sys.path.insert(0, str(ROOT / "tests")); import ftp_server
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); home, ps5 = t / "home", t / "ps5"; prefix = ps5 / "data/fruitystation/prefixes/fl-studio"
+            song = prefix / "drive_c/users/prospero/Documents/Image-Line/FL Studio/Projects/My song 1/My song 1.flp"
+            for f, b in [(song, b"x" * 300000), (ps5 / "data/homebrew/FAKE20260/eboot.bin", b"old"), (home / "FruityStation-Official/a", b"mac"), (home / "Desktop/FruityStation-PS5/a", b"mac")] + \
+                    [(prefix / n, n.encode() * 50) for n in ("user.reg", "system.reg", "userdef.reg")]:
+                f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(b)
+            tree = lambda: {str(p.relative_to(t)): p.read_bytes() for r in (ps5, home) for p in r.rglob("*") if p.is_file() and "FruityStation-saved" not in str(p) and "-test-" not in str(p)}
+            srv = ftp_server.start(ps5); env = dict(os.environ, HOME=str(home)); before = tree()
+            run = lambda what: subprocess.run([sys.executable, str(ROOT / "tools/clean_test.py"), what, "127.0.0.1", str(srv.server_address[1])], capture_output=True, text=True, env=env)
+            self.assertIn("nothing is saved", run("restore").stderr)
+            srv.refuse = "FAKE20260-saved"; self.assertIn("Nothing was changed", run("save").stderr); self.assertEqual(tree(), before); srv.refuse = ""
+            r = run("save"); self.assertIn("SAVED", r.stdout, r.stderr); self.assertFalse((ps5 / "data/fruitystation").exists()); self.assertFalse((home / "FruityStation-Official").exists())
+            self.assertEqual(sorted(home.glob("FruityStation-saved/backup-*/Image-Line/FL Studio/Projects/My song 1/My song 1.flp"))[-1].read_bytes(), b"x" * 300000)
+            self.assertIn("already saved", run("save").stderr)
+            for f in (ps5 / "data/fruitystation/new", ps5 / "data/homebrew/FAKE20260/eboot.bin", home / "FruityStation-Official/new"): f.parent.mkdir(parents=True); f.write_bytes(b"new")
+            r = run("restore"); self.assertIn("RESTORED", r.stdout, r.stderr); self.assertEqual(tree(), before)
+            self.assertTrue(list((ps5 / "data").glob("fruitystation-test-*/new"))); srv.shutdown(); srv.server_close()
+
+    @unittest.skipUnless(shutil.which("gcc"), "needs gcc")
+    def test_menu(self):
+        self.patched_test("app/fixed-profile.patch", ["fruity_menu.h", "fruity_menu_art.h", "fruity_radial_core.h", "fruity_radial_art.h"], "tests/menu_test.c")
 
 if __name__ == "__main__": unittest.main()

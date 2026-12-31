@@ -48,6 +48,7 @@ find "$out" -name .DS_Store -delete
 links=$(find "$out" -type l | wc -l | tr -d ' ')
 [ "$links" = 0 ] || echo "WARNING: $links links found. Playden refuses folders with links."
 echo "    Size: $(du -sh "$out" | cut -f1)"
+if [ -n "${FS_INSTALL_ONLY:-}" ]; then exit 0; fi
 export WINEPREFIX="$prefix" MVK_CONFIG_LOG_LEVEL=0 WINEDEBUG=fixme-all
 echo "2/4 Creating an empty Windows setup"
 "$wine" wineboot --init > "$log" 2>&1

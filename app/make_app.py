@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Puts the FruityStation PS5 app together on your computer. Nothing here has run on a PS5 yet.
+"""Puts the FruityStation PS5 app together on your computer.
 
 usage: python3 app/make_app.py [--probe] [--replace] [--crypt32 FILE] [--import DIR] [--kit FILE] [--out DIR]
 
 --probe     builds the small test package: the FruityStation probe instead of FL Studio
 --replace   deletes the package an earlier run made in the same place
 Your FL Studio files are only copied from your own import folder. No license is copied."""
-import argparse, hashlib, pathlib, re, shutil, stat, subprocess, sys, tempfile, zipfile
+import argparse, hashlib, pathlib, re, shutil, stat, subprocess, sys, tempfile, uuid, zipfile
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 HOME = pathlib.Path.home()
@@ -57,6 +57,13 @@ def add_paths(prefix, lines):
         path.write_bytes((text.rstrip("\n") + f"\n\n{head} 1791227726\n{body}").encode("ascii" if text.isascii() else "latin-1"))
     return sum(map(len, wanted.values()))
 
+def own_machine_id(prefix):
+    """The kit's Windows folder has one fixed MachineGuid. Every install gets its own, as every Windows PC does."""
+    path = prefix / "system.reg"; data = path.read_bytes()
+    data, n = re.subn(rb'^"MachineGuid"="[^"\r\n]*"', b'"MachineGuid"="' + str(uuid.uuid4()).encode() + b'"', data, flags=re.M)
+    path.write_bytes(data)
+    return n
+
 def copy_tree(src, dst):
     """Copies a folder. On a Mac the copy shares disk space with the original."""
     if sys.platform == "darwin" and not dst.exists() and subprocess.run(["cp", "-cR", str(src), str(dst)], stderr=subprocess.DEVNULL).returncode == 0: return
@@ -64,6 +71,7 @@ def copy_tree(src, dst):
 
 def find_crypt32(given):
     if given: return pathlib.Path(given)
+    if (HERE / "runtime/crypt32/SHA256SUMS").is_file(): return HERE / "runtime/crypt32"   # a release holds it
     found = sorted((HOME / "Downloads").glob("fruitystation-crypt32*"), key=lambda p: p.stat().st_mtime)
     return found[-1] if found else None
 
@@ -120,10 +128,13 @@ def main():
         shutil.copytree(HERE / "shell" / TITLE, app)
         (app / "win").mkdir(exist_ok=True)
         wine = next((kit / "runtime/wine-wow64").iterdir()); shutil.move(str(wine), str(app / "win/wine"))
+        display = app / "win/wine/lib/wine/x86_64-unix/win32u.prx"   # ours shows see-through windows: runtime/win32u-see-through-windows.patch
+        if display.is_file(): shutil.copy(HERE / "runtime/win32u.prx", display)
         for part in next((kit / "titles").iterdir()).joinpath("win").iterdir(): shutil.move(str(part), str(app / "win" / part.name))
         shutil.copytree(base / "LICENSES", app / "licenses", dirs_exist_ok=True); shutil.copy(base / "SOURCES.md", app / "SOURCES-kit.md")
         for n in ("versions.env", "fixed-profile.patch", "build_shell.sh"): shutil.copy(HERE / n, app / "licenses" / ("fruitystation-" + n))
         shutil.copy(ROOT / "runtime/prospero-win-crypt32.patch", app / "licenses/fruitystation-crypt32.patch")
+        for n in ("win32u-see-through-windows.patch", "build_win32u.sh"): shutil.copy(ROOT / "runtime" / n, app / "licenses" / ("fruitystation-" + n.replace("fruitystation-", "")))
         print("4/5 Building the Windows folder")
         prefix = data / "prefixes" / PREFIX; prefix.parent.mkdir(parents=True)
         shutil.move(str(kit / "template/bottle"), str(prefix))
@@ -140,6 +151,7 @@ def main():
         dest = prefix / "drive_c/Program Files/Image-Line"
         dest.mkdir(parents=True, exist_ok=True)
         for d in sorted(p for p in source.iterdir() if p.is_dir() and p.name != "fruitystation-fonts"): copy_tree(d, dest / d.name)
+        own_machine_id(prefix)
         print(f"    {add_paths(prefix, (source / 'fruitystation-paths.txt').read_text().splitlines())} FL Studio folder paths written")
         profile = profile.replace("FL Studio 2026\\", fl + "\\").replace("Image-Line\\FL Studio 2026\n", f"Image-Line\\{fl}\n")
     (data / "profiles").mkdir(); (data / "profiles/fl-studio.profile").write_text(profile); (data / "profiles/profiles.lst").write_text("fl-studio.profile\n")

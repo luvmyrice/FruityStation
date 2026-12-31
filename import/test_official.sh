@@ -34,6 +34,7 @@ if [ -z "$fl" ]; then
   fl=$(find_fl)
 fi
 [ -n "$fl" ] || die "FL64.exe was not installed. See $log"
+if [ -n "${FS_INSTALL_ONLY:-}" ]; then echo "3/3 Installed: $(basename "$(dirname "$fl")")"; exit 0; fi
 echo "3/3 Opening $fl"
 "$wine" "$fl" >> "$log" 2>&1
 echo "FL Studio closed with exit code $?"

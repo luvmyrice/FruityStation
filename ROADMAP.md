@@ -1,21 +1,18 @@
 # Roadmap
 
-Order agreed on 30 December 2026: tests first, polish after.
+## Before the beta goes public
+- [ ] PS5: the welcome screen, touchpad menu and closing from it
+- [ ] PS5: FL Studio's own Restart button
+- [ ] `install.sh` from an empty Mac folder to a PS5 without FruityStation
 
-## Now: tests
-- [ ] GitHub build of `crypt32.dll` (first run failed on two missing header files, fixed in 0.4.2)
-- [ ] Full app package, opened on the Mac with `app/test_on_mac.sh`
-- [ ] Mac: every slot of the three wheels does what it says
-- [ ] PS5: probe package (sound, timing, windows, controller)
-- [ ] PS5: FL Studio opens, plays, saves and reopens a project
-
-## Next: needed for a controller
-- [ ] FL Studio starts with "Typing keyboard to piano" off. It is no use with a controller and turns R, L and the tool letters into notes.
-      To find out: where FL Studio keeps the setting (compare its settings before and after the button is clicked).
-- [ ] The wheels inside the PS5 app, using `radial/core.h`
+## Next
 - [ ] Projects, Exports and Samples folders; export to USB
+- [ ] FL Studio starts with "Typing keyboard to piano" off and the buffer at 512
+- [ ] Recording: microphone, then the Scarlett Solo
+- [ ] Smaller buffers
+- [ ] MIDI keyboards
+- [ ] A few common third-party plugins
 
-## Backburner: polish, after the tests
-- [ ] Own boot screen every time the app starts: basic controller guide, tips, hints and FAQ. One press skips it.
-- [ ] Cleaner, more modern look for the radial menu
-- [ ] Home screen art, loading screen, settings (sound delay, pointer speed, layout), clear error messages
+## Polish
+- [ ] Cleaner, more modern look for the wheels; your own wheel layout on the PS5
+- [ ] Home screen background, pointer speed and other settings in the touchpad menu

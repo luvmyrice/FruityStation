@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FruityStation beta</title>
+<meta name="claude:search" content="Showcase and install page for FruityStation, an unofficial homebrew app that runs the real Windows FL Studio 2026 on a jailbroken PS5. It shows recordings from the console, lists what is confirmed and what is not, explains the controller wheels, and gives the Mac install steps. Bright mango page with dark navy screenshots. Also: PS5 homebrew release page, FL Studio on PS5.">
+<link rel="icon" href="media/icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light;--mango:#ff9f1c;--ink:#11162e;--navy:#11162e;--deep:#0b0f22;--teal:#12b5bd;--sun:#ffd21f;--paper:#fff7e8}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(40px,6vw,84px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+h1,h2,h3{font-weight:900;line-height:1.05;margin:0;letter-spacing:-.02em;text-wrap:balance}h1{font-size:clamp(38px,5.4vw,60px)}h2{font-size:clamp(30px,3.6vw,44px)}h3{font-size:21px;font-weight:700;letter-spacing:0;line-height:1.25}
+p{margin:0;max-width:62ch}a{color:inherit}img,video{display:block;width:100%;height:auto}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 26px;border-radius:14px;background:var(--navy);color:#fff;font-weight:700;text-decoration:none}.btn.alt{background:none;box-shadow:inset 0 0 0 2px var(--navy);color:var(--navy)}
+:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--mango);padding-top:20px;position:relative;overflow:hidden}
+.top::before{content:"";position:absolute;inset:auto -10% 0;height:24%;background:linear-gradient(176deg,transparent 0 22%,var(--sun) 22.3% 42%,transparent 42.3% 52%,var(--teal) 52.3% 74%,transparent 74.3%)}
+.top>*{position:relative}nav{display:flex;align-items:center;gap:8px 26px;flex-wrap:wrap;margin-bottom:clamp(28px,4vw,56px);font-weight:500}nav b{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:900;margin-right:auto}nav img{width:44px;border-radius:11px}nav a{padding:10px 0}
+.hero{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(24px,4vw,60px);align-items:center}.hero p{font-size:19px;margin:20px 0 26px}.act{display:flex;gap:12px;flex-wrap:wrap}
+.tv{background:var(--deep);padding:12px;border-radius:20px;box-shadow:0 26px 0 -10px rgba(17,22,46,.28)}.tv video{border-radius:10px;aspect-ratio:16/9;background:#1b2426}.tv figcaption,.shot figcaption{font-size:15px}.tv figcaption{color:#cfd6f5;padding:12px 6px 2px}figure{margin:0}
+.hero small{display:block;margin-top:18px;font-size:15px;font-weight:500}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}nav a:not(:last-child){display:none}}
+</style>
+<header class="top band"><div class="in">
+<nav><b><img src="media/icon.png" alt="">FruityStation</b><a href="#works">What works</a><a href="#wheels">Controls</a><a href="#status">Status</a><a href="#install">Install</a></nav>
+<div class="hero"><div>
+<h1>FL Studio 2026, running on a PS5</h1>
+<p>This is the official Windows version, on the console itself. It isn't streamed, and it isn't a remake. Bring your own copy and license, pick up the controller and make a beat.</p>
+<div class="act"><a class="btn" id="get" href="https://github.com/luvmyrice/FruityStation/releases/tag/v0.6.1-beta">Get the beta</a><a class="btn alt" href="#works">See it work</a></div>
+<small>Free homebrew for jailbroken PS5 consoles. Confirmed on one so far: a Digital Edition on firmware 14.23.</small>
+</div>
+<figure class="tv"><video src="media/wheel.mp4" poster="media/wheel.jpg" autoplay muted loop playsinline controls aria-label="The Windows wheel opens over FL Studio and the mixer appears"></video><figcaption>Recorded on the PS5: hold L1, aim, let go, and the mixer opens while the loop keeps playing.</figcaption></figure>
+</div></div></header>
+
+<style>
+#works{background:var(--deep);color:#fff}#works .head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 48px;align-items:end;margin-bottom:32px}#works .head p{color:#cfd6f5}
+.wall{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:26px 20px}.shot{grid-column:span 2}.shot.big{grid-column:span 4}.shot.half{grid-column:span 3}.shot img,.shot video{border-radius:14px;object-fit:cover;background:#1b2426}.shot:not(.big) img{aspect-ratio:16/9}.shot figcaption{padding-top:12px;color:#cfd6f5}.shot h3{color:#fff;margin-bottom:3px}
+@media(max-width:860px){.shot,.shot.half,.shot.big{grid-column:1/-1}#works .head{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="works"><div class="in">
+<div class="head"><h2>Everything here was captured on the console</h2><p>These clips and pictures come straight from PS5 recordings. Only the account name in the corner is covered.</p></div>
+<div class="wall">
+<figure class="shot big"><video src="media/eq.mp4" poster="media/eq.jpg" autoplay muted loop playsinline controls aria-label="Fruity Parametric EQ 2 being adjusted while a loop plays"></video><figcaption><h3>Effects move with the music</h3>Fruity Parametric EQ 2 shows the live signal while its bands are dragged with the stick.</figcaption></figure>
+<figure class="shot"><img src="media/effector.jpg" alt="Effector with its X-Y pad over a drum loop"><figcaption><h3>Effector</h3>Its X-Y pad is a natural fit for a stick: lo-fi, flanger, phaser, filter and more.</figcaption></figure>
+<figure class="shot big"><img src="media/picker.jpg" alt="FL Studio's plugin picker full of generators and effects"><figcaption><h3>The full plugin picker</h3>FL Studio lists its own instruments and effects. Which ones you can save with depends on your edition.</figcaption></figure>
+<figure class="shot"><img src="media/mixer.jpg" alt="The mixer with the effects menu open"><figcaption><h3>Mixer and effect slots</h3>Route a sound to its own track and load effects while it plays.</figcaption></figure>
+<figure class="shot half"><img src="media/render.jpg" alt="The render window writing a consolidated WAV file"><figcaption><h3>Export and consolidate</h3>Render a song to a file, or bounce a track to audio and keep going.</figcaption></figure>
+<figure class="shot half"><img src="media/clips.jpg" alt="A reversed drum loop repeated in the playlist"><figcaption><h3>Audio clips in the playlist</h3>Drag loops in from the browser, reverse, stretch and slice them, then save the project and open it again.</figcaption></figure>
+</div></div></section>
+
+<style>
+#wheels{background:var(--teal);color:var(--ink)}.wh{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,60px);align-items:center}.wh img{border-radius:18px}.wh p{margin:16px 0 22px}
+dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 20px}dt,dd{margin:0;padding:9px 0;border-top:2px solid rgba(17,22,46,.18)}dt{font-weight:700}
+@media(max-width:860px){.wh{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="wheels"><div class="in wh">
+<div><h2>Three wheels in place of a keyboard</h2><p>Hold a shoulder button, aim with either stick and let go. Circle cancels. A USB keyboard and mouse should work as well, but nobody has tested them yet.</p><img src="media/tools.jpg" alt="The Tools wheel over the playlist: draw, paint, select, slice, delete, mute, slip and zoom"></div>
+<dl><dt>L1</dt><dd>Windows: playlist, piano roll, mixer, plugin picker, settings</dd><dt>R1</dt><dd>Actions: save, undo, record, metronome, export</dd><dt>R2</dt><dd>Tools: draw, paint, slice, mute, select. A quick tap goes back to the last one</dd><dt>Left stick</dt><dd>Pointer</dd><dt>Right stick</dt><dd>Scroll</dd><dt>Cross, Circle</dt><dd>Click, right click</dd><dt>Square</dt><dd>Play or stop</dd><dt>Triangle</dt><dd>Escape</dd><dt>L2, L3, R3</dt><dd>Ctrl, Shift, Alt</dd><dt>Options</dt><dd>Save</dd><dt>Touchpad</dt><dd>FruityStation menu: help, keyboard, close</dd></dl>
+</div></section>
+
+<style>
+.st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 44px;margin-top:30px}.st h3{padding-bottom:10px;border-bottom:4px solid var(--teal)}.st div:nth-child(2) h3{border-color:var(--sun)}.st div:nth-child(3) h3{border-color:#e4572e}.st ul{margin:0;padding:0;list-style:none}.st li{padding:9px 0;border-bottom:1px solid rgba(17,22,46,.14)}
+@media(max-width:860px){.st{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="status"><div class="in">
+<h2>What to expect from the beta</h2>
+<div class="st">
+<div><h3>Confirmed on a PS5</h3><ul><li>FL Studio 26.2.3 opens, plays and exports</li><li>Unlock with your own Image-Line account</li><li>Projects save, reopen and stay unlocked</li><li>Clean sound at a 512 sample buffer, about 11 ms at 48 kHz</li><li>The three wheels and the touchpad menu</li><li>Up to 60 frames per second, with see-through windows drawn properly</li></ul></div>
+<div><h3>New, not confirmed yet</h3><ul><li>The welcome screen at every start</li><li>FL Studio's own Restart button</li><li>The one-command installer on someone else's Mac and PS5</li><li>Other PS5 models and firmware versions</li></ul></div>
+<div><h3>Not there yet</h3><ul><li>Buffers under 512 crackle</li><li>MIDI keyboards don't work</li><li>Microphone and audio interface recording is untested</li><li>Third-party VST plugins are untested</li><li>"Unlock with file" went back to trial, so use your account</li></ul></div>
+</div></div></section>
+
+<style>
+#install{background:var(--mango)}#install .two{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(24px,4vw,60px)}#install ul{margin:16px 0 0;padding-left:20px}#install li{margin-bottom:8px}
+ol.steps{margin:0;padding:0!important;list-style:none;counter-reset:s}ol.steps li{background:var(--paper);border-radius:16px;padding:18px 20px;margin-bottom:12px}ol.steps p{margin-top:4px}
+.code{display:flex;gap:10px;align-items:stretch;margin-top:12px}.code pre{flex:1;margin:0;background:var(--deep);color:#ffe9c4;border-radius:10px;padding:13px 14px;font:15px/1.5 ui-monospace,Menlo,monospace;overflow-x:auto}.code button{flex:none;min-width:76px;min-height:44px;border:0;border-radius:10px;background:var(--teal);color:var(--ink);font:700 15px Rubik,sans-serif;cursor:pointer}
+#notyet{font-weight:700}
+@media(max-width:860px){#install .two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="install"><div class="in two">
+<div><h2>Install it from a Mac</h2>
+<ul><li>A PS5 that is already jailbroken, with ShadowMountPlus and an FTP payload running. This page doesn't cover jailbreaking.</li><li>Your own FL Studio license, and the <b>Windows</b> installer from your Image-Line account.</li><li>A Mac with about 15 GB free. Windows and Linux installers don't exist yet.</li><li>The PS5 and Mac on the same network. Keep Sony's update servers blocked.</li></ul>
+<p style="margin-top:20px">FruityStation contains no FL Studio files. The installer uses the copy you downloaded, and the finished app is only for your own console. Please don't share it.</p></div>
+<ol class="steps">
+<li><h3>Download FruityStation</h3><p id="notyet"><a href="https://github.com/luvmyrice/FruityStation/releases/tag/v0.6.1-beta">Get the zip from the Releases page</a>, not the source code download.</p></li>
+<li><h3>Run the installer</h3><p>Open Terminal and paste this. It asks for your FL Studio installer and your PS5's address, then does the rest.</p><div class="code"><pre id="cmd">cd ~/Downloads; [ -d FruityStation-0.6.1-beta ] || unzip -q FruityStation-0.6.1-beta.zip; bash FruityStation-0.6.1-beta/install.sh</pre><button type="button" data-copy="cmd">Copy</button></div></li>
+<li><h3>Unlock FL Studio on the PS5</h3><p>Open FruityStation, press Start, then go to Help &gt; Unlock FL Studio &gt; Unlock with account.</p></li>
+<li><h3>Set the sound</h3><p>In Settings &gt; Audio, set the buffer to 512. Turn off "Typing keyboard to piano" so shortcuts don't play notes.</p></li>
+</ol></div></section>
+
+<style>footer{background:var(--deep);color:#cfd6f5;font-size:15px}footer .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 60px}footer h3{color:#fff;margin-bottom:8px}@media(max-width:860px){footer .in{grid-template-columns:minmax(0,1fr)}}</style>
+<footer class="band"><div class="in">
+<div><h3>Built on other people's work</h3><p>FruityStation stands on Wine, prospero-win and the Playden kit by leolobato, the PS5 payload SDK, and PS5-Lapy-JB-Daemon. The app is GPL-3.0 and its Wine changes are LGPL-2.1 or later. Sources and build steps are in the download.</p></div>
+<div><h3>Unofficial</h3><p>FruityStation is not affiliated with, or endorsed by, Sony or Image-Line. FL Studio is a trademark of Image-Line; PlayStation and PS5 are trademarks of Sony Interactive Entertainment. FL Studio is shown here to document that it runs. Modifying a console is at your own risk.</p></div>
+</div></footer>
+<script>
+{ for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', async () => {
+    const t = document.getElementById(b.dataset.copy);
+    try { await navigator.clipboard.writeText(t.textContent); b.textContent = 'Copied'; }
+    catch { const r = document.createRange(); r.selectNodeContents(t); getSelection().removeAllRanges(); getSelection().addRange(r); b.textContent = 'Selected'; }
+    setTimeout(() => b.textContent = 'Copy', 1800); });
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) for (const v of document.querySelectorAll('video')) { v.autoplay = false; v.pause(); } }
+</script>
+</body>
+</html>

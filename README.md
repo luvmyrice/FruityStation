@@ -1,35 +1,64 @@
-# FruityStation 0.4.2 (experimental)
+# FruityStation 0.6.1 beta
 
-Unofficial project, not affiliated with Sony or Image-Line. Contains no FL Studio or Sony files. The crypt32 patch and
-its test data come from Wine (LGPL-2.1-or-later).
+Runs the official Windows version of FL Studio 2026 on a jailbroken PS5. You bring your own copy and license.
+Unofficial project, not affiliated with Sony or Image-Line. Contains no FL Studio or Sony files.
 
-**Status, 30 December 2026**
-- Confirmed on a Mac with Wine 11.23: official FL Studio 26.2.3 installs, unlocks and plays; the import folder opens and plays in an empty Wine setup.
-- FLEX and Fruity Delay 3 need Arial and Verdana files; with them both open and play. Fruity Delay 3 crashed without them.
-- The free substitute fonts also work: in the import folder's test, both plugins opened.
-- New: FruityStation as its own PS5 app, without Playden (section 0). It compiles and assembles.
-- Not yet run: anything on a PS5, and the GitHub build has not reported a result.
+## Install
+You need a PS5 that is already jailbroken with ShadowMountPlus and an FTP payload, the **Windows** FL Studio installer and a license from
+your own Image-Line account, and a Mac with about 15 GB free. Download `FruityStation-0.6.1-beta.zip` from Releases, not the source code.
 
-## 0. The standalone PS5 app (new in 0.2.0)
+    cd ~/Downloads; [ -d FruityStation-0.6.1-beta ] || unzip -q FruityStation-0.6.1-beta.zip; bash FruityStation-0.6.1-beta/install.sh
+
+It installs FL Studio in its own Wine folder on the Mac, builds the PS5 app and copies it to the PS5. If it stops, run it again: it goes on
+where it was. It never overwrites a FruityStation that is already on the PS5. For an update, close FruityStation on the PS5 and run
+`bash app/update_ps5.sh <PS5 address>`.
+
+First start: press Start, then Help > Unlock FL Studio > Unlock with account. Set the audio buffer to 512 in Settings > Audio, and turn off
+"Typing keyboard to piano". Keep Sony's update servers blocked. The finished app holds your copy of FL Studio, so don't share it.
+
+## Status, 30 December 2026
+Confirmed on one PS5 (Digital Edition, firmware 14.23), by its owner's tests, recordings and logs:
+- FL Studio 26.2.3 opens, plays, saves, reopens and exports; "Unlock with account" works and lasts.
+- Mixer, plugin picker, Parametric EQ 2, Effector, Fruity Delay 3, FLEX loading, audio clips, stretching, consolidating to a WAV.
+- The three wheels, the touchpad menu, see-through windows without black boxes, closing with a question about unsaved work.
+- Clean audio at a 512 sample buffer (11 ms at 48 kHz). It crackles below that.
+
+New in 0.6, not yet confirmed on a PS5: the welcome screen, `install.sh` and `app/send_to_ps5.py` (tested against a test
+FTP server that drops connections). Also unconfirmed: FL Studio's own Restart button, other consoles, USB mouse and keyboard, recording,
+third-party plugins, long sessions. Not working: MIDI keyboards, and "Unlock with file" went back to trial after a restart.
+
+## Controls
+Left stick pointer, right stick scroll, Cross click, Circle right click, Square play/stop, Triangle Escape, d-pad arrows, L2 Ctrl, L3 Shift,
+R3 Alt, Options save. Hold L1 (windows), R1 (actions) or R2 (tools), aim, let go; Circle cancels, and a quick tap of R2 goes back to the last tool.
+Press the touchpad for the menu: help, save, keyboard, close. Close FL Studio there; holding Cross for 3 seconds leaves a stuck FL Studio
+without saving. A two-finger press opens the PS5's keyboard.
+
+# For developers
+
+## 0. The separate steps
 `app/make_app.py` makes the package on your Mac. It takes the PS5 Wine runtime from Playden's kit 0.52 (downloaded once, checked against
 the checksum in `app/versions.env`), the FruityStation app in `app/shell`, and FL Studio from your own import folder. No license is copied.
 
     python3 app/make_app.py --probe      # small test package, no FL Studio
-    python3 app/make_app.py              # with FL Studio; needs fruitystation-crypt32 from GitHub in Downloads
+    python3 app/make_app.py              # with FL Studio; needs the crypt32 module (in the release, or from the GitHub build in Downloads)
     bash app/test_on_mac.sh              # opens the packaged FL Studio in Wine on the Mac, in a copy
 
-On the PS5 (untested): `homebrew/FAKE20260` goes to `/data/homebrew/FAKE20260`, `fruitystation` to `/data/fruitystation`.
+On the PS5: `homebrew/FAKE20260` goes to `/data/homebrew/FAKE20260`, `fruitystation` to `/data/fruitystation`.
+`bash app/update_ps5.sh <PS5 address>` later sends only FruityStation's own files (`--old-display` undoes the display module), and `bash app/get_logs.sh <PS5 address>` fetches the logs.
 `eboot.bin`, `lapy.elf`, `bdj.elf` and every `.prx` need permission 755. The console needs its usual jailbreak setup:
 kstuff, the ELF loader on port 9021, and ShadowMountPlus to show the app on the home screen.
 Test the probe package first. Both packages use the same two folders on the PS5, so move `/data/fruitystation` away before
 copying the other one, and never delete it once it holds your projects. Logs are under `/data/fruitystation/logs`.
 
-Controls: left stick pointer, right stick wheel, Cross left click, Circle right click, R2 middle click, Square space (play/stop),
-Triangle F8, d-pad F5/F6/F7/F9, L1 Ctrl, R1 Shift, L2 Alt, Options save, touchpad left undo, touchpad right Escape.
-A USB mouse and keyboard should work too. Hold Options + Create for three seconds to close.
-
 Licenses: the finished app as a whole is under GPL-3.0 (`app/LICENSE-GPL-3.0.txt`), and its sources and build steps are in
 `app/versions.env`, `app/fixed-profile.patch` and `app/build_shell.sh`. The icon is FruityStation's own mango and FS logo; `art/logo.png` is the full version with the name.
+
+The display module `app/runtime/win32u.prx` is Wine's win32u (LGPL-2.1-or-later) from the same sources as the kit, plus
+`runtime/win32u-see-through-windows.patch`. `runtime/build_win32u.sh` builds it; without the patch the result is the kit's file, byte for byte.
+
+The welcome screen and menu are `native/fruity_menu.h` in the patch; `menu/bake_menu.py` makes its letters and logo. Each install gets its own
+Windows machine ID. `docs/` is the showcase page. `tools/make_release.sh` makes the release zip and a draft release.
+`tools/clean_test.py` puts a working setup aside on the PS5 and the Mac to test a first-time install, and brings it back.
 
 ## 0b. Radial menu (new in 0.3.0)
 `prototype/radial-menu.html` is the clickable design. `radial/` is the working menu: `core.h` aims and draws it, with no Windows calls,
@@ -64,7 +93,7 @@ To see the probe work, open `probe/fruitystation-probe.exe` in Wine or CrossOver
 Run `test_official.sh` first (2c), then `bash import/prepare_import.sh`. It copies the official FL Studio into
 `~/Desktop/FruityStation-Import`, lists its folder paths in `fruitystation-paths.txt`, adds `fruitystation-setup.exe` and free fonts,
 and tests the result in an empty Wine setup. No license is copied, so trial mode is expected.
-On the PS5 (untested): run `fruitystation-setup.exe` once, then `FL Studio 2026/FL64.exe`. The folder holds Image-Line's
+On the PS5: run `fruitystation-setup.exe` once, then `FL Studio 2026/FL64.exe`. The folder holds Image-Line's
 files: keep it private.
 
 ## 2c. Official FL Studio 2026.2 (new in 0.0.4)
