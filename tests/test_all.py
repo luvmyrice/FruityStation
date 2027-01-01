@@ -179,8 +179,63 @@ class Tests(unittest.TestCase):
             self.assertTrue(list((ps5 / "data").glob("fruitystation-test-*/new"))); srv.shutdown(); srv.server_close()
 
     @unittest.skipUnless(shutil.which("gcc"), "needs gcc")
+    def test_usb_audio(self):
+        """The USB audio engine with a pretend Scarlett."""
+        import subprocess, tempfile
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); patch = (ROOT / "app/fixed-profile.patch").read_text().split("+++ b/native/fruity_usb.h\n")[1].split("\ndiff --git")[0]
+            (t / "fruity_usb.h").write_text("\n".join(l[1:] for l in patch.splitlines() if l.startswith("+")) + "\n")
+            subprocess.run(["cc", "-Wall", "-Wextra", "-Wno-missing-field-initializers", f"-I{t}", str(ROOT / "tests/usb_test.c"), "-o", str(t / "u"), "-lpthread"], check=True)
+            self.assertTrue(subprocess.run([str(t / "u")], check=True, capture_output=True, text=True).stdout.endswith("ok\n"))
+    def test_crash_report(self):
+        """Which sessions count as a crash, and that no name leaves with the report."""
+        import subprocess, tempfile
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); text = (ROOT / "app/fixed-profile.patch").read_text(); exe = str(t / "r")
+            for h in ("fruity_qr.h", "fruity_report.h"):
+                part = text.split(f"+++ b/native/{h}\n")[1].split("\ndiff --git")[0]; (t / h).write_text("\n".join(l[1:] for l in part.splitlines() if l.startswith("+")) + "\n")
+            subprocess.run(["cc", "-Wall", "-Wextra", f"-I{t}", str(ROOT / "tests/report_test.c"), "-o", exe], check=True)
+            def session(*lines, when=100, n=3, profile="fl-studio"): (t / "logs").mkdir(exist_ok=True); (t / "logs" / f"session-{n}.log").write_text(f"PW_REPORT/1 build=x profile={profile} cycle=0 pid={n} time={when}\n" + "".join(f"REC seq=1 t=1.1 {l}\n" for l in lines))
+            def run(): return subprocess.run([exe, "find", str(t / "logs"), str(t)], check=True, capture_output=True, text=True).stdout
+            alive = "PW_WINE64 alive tick=158400 sink_calls=1"; memory = "PW_WINE64 memory flexible_free=325632K dmem=1K"; end = "PW_WINE64 session_end reason=wine-exit"
+            (t / "usb0").mkdir(); session(alive, end); self.assertEqual(run(), "fine\n")
+            session(alive, memory); got = run(); self.assertIn("Closed without saying why | 44 minutes | 318 MB | no error was logged", got); self.assertIn("usb=1", got)
+            session("x", when=200, n=4, profile="launcher"); self.assertIn("Closed without", run())                 # the launcher's own log is not a session
+            session(alive, end, when=300, n=5); self.assertEqual(run(), "fine\n"); (t / "logs/session-5.log").unlink()
+            session(alive, "PW_WINE64 fault signal=0x000000000000000b addr=0x0000000000000010 rip=0x1"); self.assertIn("The app crashed", run()); self.assertIn("signal=0xb addr=0x10", run())
+            session(alive, "PW_WINE64 session_end reason=close-timeout"); self.assertIn("FL Studio was stuck", run())
+            for f in (t / "usb0").iterdir(): f.unlink()
+            session(alive, "WINE 0024:trace:file:open L\"C:\\\\Users\\\\me\\\\Secret Song.flp\"", "WINE 0024:trace:x:y (L\"Secret Song\" 1)", "WINE 0024:warn:win title=Secret Song", "PW_WINE64 pad user=123456789 host=192.168.7.7 at 10.0.0.7:80",
+                    "WINE wine: Unhandled page fault on read access to 0000000000000010 at address 0000000140001000 (thread 0024), no debugger"); got = run()
+            self.assertIn("FL Studio crashed", got); self.assertIn("Unhandled page fault on read access to 10 at address 140001000 |", got); self.assertIn("issues/new?title=FL+Studio+crashed&body=What+were+you+doing?%0A", got)
+            full = next((t / "usb0").glob("FruityStation-report-*.txt")).read_text(); self.assertIn("Unhandled page fault", full)
+            for private in ("Secret", "123456789", "192.168", "10.0.0", "Users"): self.assertNotIn(private, full + got)
+    def test_asio_test(self):
+        """The ASIO helper runs once, and FL Studio's own settings come back after it, on a pretend PS5."""
+        import os, subprocess, sys, tempfile; sys.path.insert(0, str(ROOT / "tests")); import ftp_server
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); home = t / "home"; (home / "Desktop").mkdir(parents=True); ps5 = t / "ps5"; prof = ps5 / "data/fruitystation/profiles/fl-studio.profile"; drive = ps5 / "data/fruitystation/prefixes/fl-studio/drive_c"
+            prof.parent.mkdir(parents=True); (ps5 / "data/fruitystation/logs").mkdir(); normal = (ROOT / "app/profiles/fl-studio.profile").read_text(); prof.write_text(normal); (drive / "FruityStation").mkdir(parents=True)
+            srv = ftp_server.start(ps5); port = str(srv.server_address[1]); env = dict(os.environ, HOME=str(home))
+            def run(*a): return subprocess.run([sys.executable, str(ROOT / "tools/asio_test.py"), *a, "127.0.0.1", port], env=env, input="\n" * 9, capture_output=True, text=True)
+            self.assertIn("Nothing was changed", run().stderr); self.assertEqual(prof.read_text(), normal)
+            dll = drive / "Program Files/Image-Line/FL Studio ASIO/ILWASAPI2ASIO_x64.dll"; dll.parent.mkdir(parents=True); dll.write_bytes(b"MZ")
+            for turn in (1, 2): r = run(); self.assertIn("did not run", r.stdout, r.stderr); self.assertIn("executable = C:\\Setup\\asio.exe", prof.read_text()); self.assertEqual((drive / "FruityStation/next.profile").read_text(), normal)
+            self.assertTrue((drive / "Setup/asio.exe").read_bytes().startswith(b"MZ")); run("off"); self.assertTrue((drive / "Setup/asio-off").exists()); run(); self.assertFalse((drive / "Setup/asio-off").exists()); srv.shutdown()
+    def test_whats_new(self):
+        """Every release says what is new in it: the app's page and the release notes name VERSION."""
+        number = (ROOT / "VERSION").read_text().strip().split("-")[0]
+        self.assertIn(f'{{ "Version", "{number}" }}', (ROOT / "app/fixed-profile.patch").read_text(), "menu_news in fruity_menu.h is about another version"); self.assertIn(number, (ROOT / "docs/release-notes.md").read_text()[:400], "docs/release-notes.md is about another version")
+    def test_asio_once(self):
+        """The title's own ASIO step: only before FL Studio, only with the driver there, and once."""
+        import subprocess, tempfile
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); part = (ROOT / "app/fixed-profile.patch").read_text().split("+++ b/native/fruity_asio.h\n")[1].split("\ndiff --git")[0]
+            (t / "fruity_asio.h").write_text("\n".join(l[1:] for l in part.splitlines() if l.startswith("+")) + "\n"); (t / "p/drive_c").mkdir(parents=True)
+            subprocess.run(["cc", "-Wall", f"-I{t}", str(ROOT / "tests/asio_test.c"), "-o", str(t / "a")], check=True); self.assertEqual(subprocess.run([str(t / "a"), str(t / "p")], check=True, capture_output=True, text=True).stdout, "ok\n")
+            self.assertEqual((t / "p/drive_c/Setup/asio.exe").read_bytes(), (ROOT / "asio/asio.exe").read_bytes())
     def test_menu(self):
-        self.patched_test("app/fixed-profile.patch", ["fruity_menu.h", "fruity_menu_art.h", "fruity_radial_core.h", "fruity_radial_art.h"], "tests/menu_test.c")
+        self.patched_test("app/fixed-profile.patch", ["fruity_menu.h", "fruity_menu_art.h", "fruity_qr.h", "fruity_report.h", "fruity_radial_core.h", "fruity_radial_art.h"], "tests/menu_test.c")
 
 class Setup(unittest.TestCase):
     def test_ships_the_real_address(self):

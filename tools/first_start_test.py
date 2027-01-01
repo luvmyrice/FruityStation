@@ -46,6 +46,8 @@ def main(a=None):
     print("1/3 Building the app that needs no computer")
     if subprocess.run([sys.executable, str(ROOT / "app/make_app.py"), "--store", "--replace", "--out", str(STORE)]).returncode: die("the app could not be built. Nothing was changed on the PS5.")
     wait("Close FruityStation on the PS5 if it is open (Options, Close Game).")
+    sent = subprocess.run(["bash", str(ROOT / "app/update_ps5.sh"), ip, str(port)], stdout=subprocess.PIPE, text=True); print(sent.stdout.replace("DONE. Open FruityStation on the PS5.\n", "Don't open FruityStation yet."))
+    if sent.returncode: die("the app itself was not sent. Nothing else was changed.")
     print("2/3 Sending the new part of the app (about 0.5 GB)")
     own = STORE / "homebrew/FAKE20260/fruity"; work, folders = [], []
     for p in [own] + sorted(own.rglob("*")):
@@ -65,13 +67,15 @@ def main(a=None):
         wait("Now your PS5 is like one that never had FruityStation's data. Leave the computer alone and:\n"
              "1. Open FruityStation. Synthia should say \"Setting things up\" with a bar that fills, then \"Hey, I'm Synthia\".\n"
              "2. Choose Download from Image-Line, then Start, and go through the installer. This time it is a full install: about 20 minutes.\n"
-             "3. After Finish, wait about half a minute for Synthia, choose Open FL Studio, press Start and play something (it is the trial).\n"
+             "3. After Finish, wait about half a minute for Synthia, choose Open FL Studio. It loads twice this first time. Press Start and play something (it is the trial).\n"
+             "   Press F10, Audio: is FL Studio ASIO in the list, and is it already chosen?\n"
              "4. Close FruityStation (Options, Close Game).\n"
              "If something gets stuck, take a photo and close FruityStation.")
         f = send.connect(ip, port); log = text(f, SETUP_LOG)
         steps = [("the PS5 made its own Windows folder", send.exists(f, DATA + "/prefixes/fl-studio/system.reg") and send.exists(f, DATA + "/profiles/fl-studio.profile")),
                  ("the setup screen opened", "page home" in log), ("the file from Image-Line arrived", "page check" in log), ("it is really Image-Line's", "Image-Line's file=1" in log),
-                 ("the installer was started", "start installer" in log), ("setup came back and found FL Studio", "page done" in log)]
+                 ("the installer was started", "start installer" in log), ("setup came back and found FL Studio", "page done" in log),
+                 ("FL Studio's ASIO driver was registered", "RESULT: registered" in text(f, DATA + "/prefixes/fl-studio/drive_c/FruityStation/asio.log"))]
         f.quit()
         for name, ok in steps: print(("  yes  " if ok else "  NO   ") + name)
         result = "everything worked, without a computer" if all(ok for _, ok in steps) else "not everything worked, the logs will show why"

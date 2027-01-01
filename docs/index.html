@@ -73,9 +73,9 @@ dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 20px}dt,
 <section class="band" id="status"><div class="in">
 <h2>What to expect from the beta</h2>
 <div class="st">
-<div><h3>Confirmed on a PS5</h3><ul><li>FL Studio 26.2.3 opens, plays and exports</li><li>Trial mode, and unlocking by signing in to Image-Line</li><li>Projects save, reopen and stay unlocked</li><li>Setting itself up, downloading and installing FL Studio, all on the console</li><li>Clean sound at a 512 sample buffer, about 11 ms at 48 kHz. Big projects may need 1024</li><li>The three wheels and the touchpad menu</li><li>The PS5 keyboard opens when you click a text box, and can edit or erase the name in it</li><li>Up to 60 frames per second, with see-through windows drawn properly</li></ul></div>
+<div><h3>Confirmed on a PS5</h3><ul><li>Recording and playing through a Focusrite Scarlett Solo (3rd gen)</li><li>FL Studio 26.2.3 opens, plays and exports</li><li>Trial mode, and unlocking by signing in to Image-Line</li><li>Projects save, reopen and stay unlocked</li><li>Setting itself up, downloading and installing FL Studio, all on the console</li><li>Clean sound at a 512 sample buffer, about 11 ms at 48 kHz. Big projects may need 1024</li><li>The three wheels and the touchpad menu</li><li>The PS5 keyboard opens when you click a text box, and can edit or erase the name in it</li><li>Up to 60 frames per second, with see-through windows drawn properly</li></ul></div>
 <div><h3>New, not confirmed yet</h3><ul><li>FL Studio's own Restart button</li><li>Refusing a fake installer: tested on a PC only</li><li>Other PS5 models and firmware versions</li></ul></div>
-<div><h3>Not there yet</h3><ul><li>Buffers under 512 crackle</li><li>MIDI keyboards don't work</li><li>Microphone and audio interface recording is untested</li><li>Third-party VST plugins are untested</li><li>Unlocking with a license file went back to trial. Sign in instead</li></ul></div>
+<div><h3>Not there yet</h3><ul><li>Buffers under 512 are not tested with ASIO</li><li>MIDI keyboards don't work</li><li>Audio interfaces other than the Scarlett Solo are untested</li><li>Third-party VST plugins are untested</li><li>Unlocking with a license file went back to trial. Sign in instead</li></ul></div>
 </div></div></section>
 
 <style>
@@ -96,7 +96,7 @@ ol.steps{margin:0;padding:0!important;list-style:none;counter-reset:s}ol.steps l
 <li class="sign"><h3>Have a license? Sign in on the PS5</h3><p>This is how FL Studio gets your license. There are no files to copy.</p>
 <ul><li>In FL Studio, go to Help &gt; Unlock FL Studio and choose <b>Unlock with account</b>.</li><li>Type your Image-Line email and password. The PS5 keyboard opens when you click the box. If it doesn't, press the touchpad with two fingers.</li><li>Enter the code Image-Line emails you.</li><li>Choose not to restart yet. Press the touchpad, pick Close FL Studio, then open FruityStation again.</li></ul>
 <p>Your sign-in goes to Image-Line through FL Studio's own window. FruityStation doesn't ask for it.</p></li>
-<li><h3>Set the sound</h3><p>In Settings &gt; Audio, set the buffer to 512, or 1024 for big projects. Turn off "Typing keyboard to piano" so shortcuts don't play notes.</p></li>
+<li><h3>Set the sound</h3><p>Press F10, and under Audio choose FL Studio ASIO with a buffer of 512. Turn off "Typing keyboard to piano" so shortcuts don't play notes.</p></li>
 </ol></div></section>
 
 <style>#own{background:var(--sun)}#own .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px)}#own h2{font-size:clamp(26px,3vw,36px);margin-bottom:14px}#own p+p{margin-top:12px}@media(max-width:860px){#own .in{grid-template-columns:minmax(0,1fr)}}</style>

@@ -11,7 +11,7 @@ bash "$here/tools/make_release.sh" "$clone" || die "the draft could not be made 
 cd "$clone"; repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner); branch=$(git branch --show-current)
 git fetch -q --tags origin
 echo; echo "Checking every old version in the repository..."
-names=$(git log --all --format= --name-only | sort -u | grep -iE '\.(reg|flp|exe|zip|log|mov|mp4|pem|key|env)$|FLRegkey|validation|FL64|FLEngine|flstudio' | grep -vE '^docs/media/(eq|wheel)\.mp4$|^(app|runtime)/versions\.env$|^(setup/setup|import/fruitystation-setup|probe/fruitystation-probe|radial/fruitystation-radial)\.exe$' || true)
+names=$(git log --all --format= --name-only | sort -u | grep -iE '\.(reg|flp|exe|zip|log|mov|mp4|pem|key|env)$|FLRegkey|validation|FL64|FLEngine|flstudio' | grep -vE '^docs/media/(eq|wheel)\.mp4$|^(app|runtime)/versions\.env$|^(setup/setup|import/fruitystation-setup|probe/fruitystation-probe|radial/fruitystation-radial|asio/asio)\.exe$' || true)
 [ -z "$names" ] || die "these files are in the history and need a look first:"$'\n'"$names"
 words=$(git log --all --oneline -i -G"/Users/$(id -un)|BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{30}|github_pat_[A-Za-z0-9_]{20}" | head -5)
 [ -z "$words" ] || die "your Mac user name or a key is in these versions:"$'\n'"$words"

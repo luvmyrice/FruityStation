@@ -8,7 +8,8 @@ die() { echo "STOP: $*"; exit 1; }
 [ -d "$clone/.git" ] || die "no git clone in $clone"
 command -v gh > /dev/null || die "the GitHub command line program (gh) is missing"
 repo=$(cd "$clone" && gh repo view --json nameWithOwner --jq .nameWithOwner) || die "gh could not read the repository. Run: gh auth login"
-fix=$(ls -d "$HOME"/Downloads/fruitystation-crypt32* 2> /dev/null | while read -r d; do [ -f "$d/SHA256SUMS" ] && echo "$d"; done | tail -1)
+fix="$here/app/runtime/crypt32"   # a package from Claude or a release holds it; else the download from the GitHub build
+[ -f "$fix/SHA256SUMS" ] || fix=$(ls -d "$HOME"/Downloads/fruitystation-crypt32* 2> /dev/null | while read -r d; do [ -f "$d/SHA256SUMS" ] && echo "$d"; done | tail -1)
 [ -n "$fix" ] || die "the fruitystation-crypt32 folder from the GitHub build is not in Downloads"
 (cd "$fix" && shasum -a 256 -c SHA256SUMS > /dev/null) || die "the crypt32 files do not match their checksums"
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT

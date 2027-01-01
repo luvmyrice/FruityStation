@@ -36,5 +36,5 @@ def main(a=None):
             except send.ftplib.error_perm: pass
         f.quit()
     print("DONE. Restart the PS5 and jailbreak it again, so that it notices the new picture and version. Then look:\n"
-          "  1. Is Synthia behind FruityStation on the home screen?\n  2. Does FruityStation open your FL Studio as always, with your license?\n  3. Does the welcome screen say 0.7.0 beta?")
+          "  1. Is Synthia behind FruityStation on the home screen?\n  2. Does FruityStation open your FL Studio as always, with your license?\n  3. Does the welcome screen say the new version?")
 if __name__ == "__main__": main()

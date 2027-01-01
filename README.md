@@ -1,4 +1,4 @@
-# FruityStation 0.7.0 beta
+# FruityStation 0.7.1 beta
 
 Runs the official Windows version of FL Studio 2026 on a jailbroken PS5. No computer needed: the PS5 downloads FL Studio from Image-Line itself.
 **Official FL Studio only. Cracked copies are not supported in any way.**
@@ -39,7 +39,7 @@ can predict, on a console that is already running unofficial software. FruitySta
 Reports, questions and requests about cracked copies will be closed without help. The trial is free, so there is no need for one.
 
 ### Then
-Set the audio buffer to 512 in Settings > Audio (1024 for big projects), and turn off
+In F10 > Audio, choose FL Studio ASIO with a buffer of 512, and turn off
 "Typing keyboard to piano". Keep Sony's update servers blocked.
 
 ## Status, 31 December 2026
@@ -47,14 +47,15 @@ Confirmed on one PS5 (Digital Edition, firmware 14.23), by its owner's tests, re
 - FL Studio 26.2.3 opens, plays, saves, reopens and exports; "Unlock with account" works and lasts.
 - Mixer, plugin picker, Parametric EQ 2, Effector, Fruity Delay 3, FLEX loading, audio clips, stretching, consolidating to a WAV.
 - The three wheels, the touchpad menu, see-through windows without black boxes, closing with a question about unsaved work.
-- Clean audio at a 512 sample buffer (11 ms at 48 kHz) in most projects. It crackles below that; one big demo needed 1024.
+- Clean audio at a 512 sample buffer (11 ms at 48 kHz) with FL Studio ASIO, also in a big demo project that needed 1024 without it. Smaller buffers crackled on the older output and are not tested with ASIO.
+- A Focusrite Scarlett Solo (3rd gen) on the PS5's USB: FL Studio plays through it and records from it. Unplugging it brings the sound back to the TV.
 - The whole setup without a computer: the first start, the download, the check of the real installer, the install, and FL Studio opening. A USB stick works too.
 - The welcome screen, and 44 minutes in one session, most of it idle.
 - The PS5's keyboard opens by itself when you click a text box, shows the name that is there, and replaces or erases it.
 
 Boxes for passwords and signing in always start empty.
 
-Not confirmed yet: FL Studio's own Restart button, other consoles, USB mouse and keyboard, recording,
+Not confirmed yet: FL Studio's own Restart button, other consoles, USB mouse and keyboard, other audio interfaces,
 third-party plugins, long working sessions, and refusing a fake installer (tested on a PC only). Not working: MIDI keyboards, and "Unlock with file" went back to trial after a restart.
 
 ## Controls
@@ -90,6 +91,8 @@ On the PS5: `homebrew/FAKE20260` goes to `/data/homebrew/FAKE20260`, `fruitystat
 kstuff, the ELF loader on port 9021, and ShadowMountPlus to show the app on the home screen.
 Test the probe package first. Both packages use the same two folders on the PS5, so move `/data/fruitystation` away before
 copying the other one, and never delete it once it holds your projects. Logs are under `/data/fruitystation/logs`.
+
+USB audio interfaces (`native/fruity_usb.h` in the patch): how the Scarlett Solo is played on a PS5 was learned from [ps5-solobridge](https://github.com/hebiii994/ps5-solobridge) by hebiii994 (GPL-3.0), and recording through the console's USB library from [m8c-ps5](https://github.com/sbauwow/m8c-ps5) by sbauwow (MIT).
 
 Licenses: the finished app as a whole is under GPL-3.0 (`LICENSE`), and its sources and build steps are in
 `app/versions.env`, `app/fixed-profile.patch` and `app/build_shell.sh`. The icon is FruityStation's own mango and FS logo; `art/logo.png` is the full version with the name.

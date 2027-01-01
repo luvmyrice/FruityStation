@@ -39,3 +39,7 @@ touchpad_right = none
 left_stick = mouse
 left_stick_speed = 1100
 right_stick = wheel
+
+[runtime]
+; Windows' thread priorities count: FL Studio's sound goes before its pictures.
+thread_scheduling = true

@@ -17,8 +17,8 @@ int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : 0;
     /* every line fits its column and has letters the fonts hold */
-    const MenuRow *all[] = { menu_controls, menu_tips, menu_save, menu_keys, menu_close };
-    for (int a = 0; a < 5; a++) for (const MenuRow *r = all[a]; r->left || r->right; r++) {
+    const MenuRow *all[] = { menu_controls, menu_tips, menu_save, menu_keys, menu_close, menu_follow, menu_news };
+    for (int a = 0; a < 7; a++) for (const MenuRow *r = all[a]; r->left || r->right; r++) {
         const int first = all[a][0].left != 0, names = first ? 190 : 0;
         for (const char *s = r->left ? r->left : ""; *s; s++) assert(*s > 31 && *s < 127);
         for (const char *s = r->right ? r->right : ""; *s; s++) assert(*s > 31 && *s < 127);
@@ -36,7 +36,14 @@ int main(int argc, char **argv)
     tap(FRUITY_TOUCHPAD); tap(FRUITY_UP); int r = 0, n = 0; while (!(r = step(FRUITY_CROSS, 0)) && n++ < 400) if (n == 100) save(dir, "close");
     assert(r == MENU_DO_LEAVE && n > 180 && n < 192 && !m.open); step(0, 0);
     tap(FRUITY_TOUCHPAD); tap(FRUITY_UP); step(FRUITY_CROSS, 0); step(FRUITY_CROSS | FRUITY_CIRCLE, 0); assert(!m.open && step(0, 0) == 0);  /* Circle stops a hold */
-    tap(FRUITY_TOUCHPAD); tap(FRUITY_UP); tap(FRUITY_UP); assert(m.pick == MENU_TIPS && tap(FRUITY_CROSS) == 0 && m.open); save(dir, "tips");
+    tap(FRUITY_TOUCHPAD); tap(FRUITY_UP); tap(FRUITY_UP); assert(m.pick == MENU_FOLLOW && tap(FRUITY_CROSS) == 0 && m.open); save(dir, "follow"); tap(FRUITY_UP); assert(m.pick == MENU_NEWS && tap(FRUITY_CROSS) == 0 && m.pick == MENU_NEWS && m.open); tap(FRUITY_UP); assert(m.pick == MENU_TIPS && tap(FRUITY_CROSS) == 0 && m.open); save(dir, "tips");
+    /* the page after a crash comes before the welcome page */
+    static FruityReport rep = { .kind = REPORT_WINDOWS, .version = "0.7.1 test 3", .firmware = "14.23", .studio = "26.2.3", .ran = "44 minutes", .memory = "318 MB", .detail = "Unhandled page fault on read access to 0000000000000010 at address 00007FFA79E57311" };
+    fruity_report_url(&rep); tap(FRUITY_CIRCLE); fruity_menu_show(&m, 1); m.report = &rep; save(dir, "crash"); assert(tap(FRUITY_TRIANGLE) == 0 && m.report); assert(tap(FRUITY_SQUARE) == MENU_DO_REPORT && m.report && m.open);
+    strcpy(m.note, "No USB stick found. Plug one in, try again"); rep.kind = REPORT_GONE; fruity_report_url(&rep); m.drawn = 0; save(dir, "gone"); assert(tap(FRUITY_DOWN) == 0 && m.pick == 0);
+    assert(tap(FRUITY_CROSS) == 0 && !m.report && m.open && m.welcome); m.report = &rep; assert(tap(FRUITY_TRIANGLE) == MENU_DO_QUIET && !m.report && m.open); tap(FRUITY_CROSS); assert(!m.open); tap(FRUITY_TOUCHPAD);
+    /* after an update: what's new, then the welcome page, then FL Studio */
+    tap(FRUITY_CIRCLE); fruity_menu_show(&m, 1); m.pick = MENU_NEWS; save(dir, "news"); assert(tap(FRUITY_CROSS) == 0 && m.open && m.pick == MENU_BACK && m.welcome); assert(tap(FRUITY_CROSS) == 0 && !m.open); tap(FRUITY_TOUCHPAD);
     clock_t t = clock(); save(0, 0); fprintf(stderr, "menu over a frame %.1f ms\n", (clock() - t) * 1e3 / CLOCKS_PER_SEC);
     m.drawn = 0; t = clock(); fruity_menu_draw(&m); fprintf(stderr, "new page %.1f ms\n", (clock() - t) * 1e3 / CLOCKS_PER_SEC);
     static uint32_t tiny[64 * 64]; fruity_menu_over(&m, (uint8_t *)tiny, 64, 64, 256);
